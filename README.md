@@ -108,7 +108,7 @@ codex plugin marketplace add cabbage2000-lab/data-analysis-skills
 codex plugin add data-analysis-skills@data-analysis-marketplace
 ```
 
-WorkBuddy uses the Route A prompt (this repo does not yet ship a field-tested WorkBuddy plugin manifest).
+For direct skill installation in WorkBuddy, use Route A. For the Expert Market, see the [WorkBuddy Expert packaging guide](packaging/workbuddy/RELEASE.md) to build the “Data Analysis Report Assistant” ZIP.
 
 Routes A and B install the same skill — **don't do both**, or you end up with two copies. The plugin form only changes how the host displays it; the analysis behavior is identical.
 

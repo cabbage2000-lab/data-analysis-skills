@@ -29,3 +29,6 @@ skills/data-analysis-workspace/
 
 # SkillHub CLI 本地状态（预防性：项目级配置/缓存目录）
 .skillhub/
+
+# WorkBuddy 构建产物
+/dist/workbuddy/

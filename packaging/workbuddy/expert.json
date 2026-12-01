@@ -1,0 +1,40 @@
+{
+  "author": {
+    "name": "cabbage2000-lab",
+    "email": "wjlei6339@gmail.com"
+  },
+  "displayName": {
+    "zh": "数据分析报告助手",
+    "en": "Data Analysis Report Assistant"
+  },
+  "profession": {
+    "zh": "行业数据分析师",
+    "en": "Business Data Analyst"
+  },
+  "displayDescription": {
+    "zh": "分析表格数据与多源文件，识别经营趋势、异常和关键指标，生成带交互图表、结论和可追溯处理说明的报告。",
+    "en": "Analyzes spreadsheets and multiple datasets to identify trends, anomalies and business metrics, then delivers an interactive HTML report with findings and documented data processing."
+  },
+  "categoryId": "04-DataAI",
+  "homepage": "https://github.com/cabbage2000-lab/data-analysis-skills",
+  "license": "MIT",
+  "tags": [
+    {"zh": "数据分析", "en": "Data Analysis"},
+    {"zh": "经营报告", "en": "Business Reporting"},
+    {"zh": "统计检验", "en": "Statistical Testing"}
+  ],
+  "quickPrompts": [
+    {
+      "zh": "我会上传销售表。请按零售行业口径分析月度收入，给运营负责人生成一份可交互的 HTML 报告。",
+      "en": "I'll upload a sales spreadsheet. Analyze monthly revenue using retail metrics and create an interactive HTML report for the operations lead."
+    },
+    {
+      "zh": "我会上传一个含订单表和门店表的 Excel。请列出全部工作表，和我确认关联口径，再分析各区域的表现。",
+      "en": "I'll upload an Excel workbook with orders and stores. List all sheets, confirm how to join them with me, then analyze performance by region."
+    },
+    {
+      "zh": "A 组 200 人有 30 人转化，B 组 210 人有 44 人转化。请检验差异，并给出效应大小、置信区间和 p 值。",
+      "en": "Group A had 30 conversions out of 200 people and group B had 44 out of 210. Test the difference and report the effect size, confidence interval and p-value."
+    }
+  ]
+}

@@ -10,6 +10,7 @@ Entries below v0.18 keep the names in use at the time (`data-analysis-skill`, an
 - Made the SkillHub installation instructions repeatable and corrected the Codex project-level path.
 - Added a report renderer with safe JSON serialization, English report controls, and finite CDN fallback.
 - Added public synthetic smoke fixtures, configurable eval paths, and an architecture diagram. Clarified the report confirmation rules and rebuilt the public example.
+- Added a reproducible WorkBuddy Expert ZIP with bilingual market metadata and the bundled data-analysis skill. See the [packaging guide](packaging/workbuddy/RELEASE.md).
 
 ### Planned
 - **Stock market template `stock.md`** (#11, design approved 2026-06-10) — individual stock OHLCV + valuation, deferred to v0.19 by the v0.18 release

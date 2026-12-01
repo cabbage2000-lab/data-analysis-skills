@@ -107,7 +107,7 @@ codex plugin marketplace add cabbage2000-lab/data-analysis-skills
 codex plugin add data-analysis-skills@data-analysis-marketplace
 ```
 
-WorkBuddy 走方式 A 的提示词路径（本仓库尚未提供经实测的 WorkBuddy 插件清单）。
+在 WorkBuddy 直接安装技能用方式 A。需要在专家市场分发时，按 [WorkBuddy 专家包构建说明](packaging/workbuddy/RELEASE.md) 生成「数据分析报告助手」ZIP。
 
 方式 A 与方式 B 装的是同一套 skill，**别两种都装**——会出现两份、触发时重复。插件形态只改变它在宿主里的显示方式，不改变分析行为。
 
