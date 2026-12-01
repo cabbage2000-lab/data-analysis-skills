@@ -6,6 +6,8 @@ Entries below v0.18 keep the names in use at the time (`data-analysis-skill`, an
 
 ## [Unreleased]
 
+- Made English the default repository README and kept the Simplified Chinese version in `README.zh-CN.md`.
+
 ### Planned
 - **Stock market template `stock.md`** (#11, design approved 2026-06-10) — individual stock OHLCV + valuation, deferred to v0.19 by the v0.18 release
 - **Finance / quant template `finance.md`** (#2, second batch) — portfolio / strategy backtest / credit data
