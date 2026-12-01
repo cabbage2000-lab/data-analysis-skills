@@ -2,6 +2,8 @@
 
 > 适用于 `data-analysis-skills` 项目，从 v0.15 起正式执行。
 
+当前仓库声明版本为 **v0.18.3**。待发布改动见 [CHANGELOG 的 Unreleased](../CHANGELOG.md#unreleased)。
+
 ## 版本模型
 
 采用 **语义化版本（SemVer）**，结合 skill 项目特殊性调整：
@@ -49,8 +51,8 @@ v0.x 阶段允许破坏性变更（MINOR 即可含不兼容调整）。以下条
 | 核心流程冻结 | 五阶段流程 + 门禁规则不再有结构性变动 | ⬜ 待确认 |
 | 模板契约冻结 | `report_template.html` 头部数据契约承诺向后兼容 | ⬜ 待确认 |
 | 首批模版齐全 | 首批规划的行业模版全部交付（含 stock、finance） | ⬜ 进行中 |
-| Evals 全绿 | T1–T14 全部 with_skill 通过，且一轮 iteration 无新增失败 | T1–T7 ✅ iteration-1；T8–T12 ⬜ 待 iteration-5；T13–T14 ✅ iteration-6 |
-| 文档同步 | README / CLAUDE.md / 需求文档三者对齐，无滞后描述 | ✅ v0.18 对齐一轮（重命名波及的全部引用 + 版本号三处同源）；v0.17 已对齐一轮（README 中英双版 + CLAUDE.md + 需求文档 §1/§9 + 本文件） |
+| Evals 全绿 | 当前版本 T1–T14 全部 with_skill 通过，且一轮 iteration 无新增失败 | v0.18.3 中文版待重跑。旧版记录见 [CHANGELOG](../CHANGELOG.md#v0183--2026-09-03) |
+| 文档同步 | 中英文 README、版本说明、宿主验收记录和交付清单一致 | 发版前逐项核对下方四处版本与验收覆盖 |
 | 跨宿主验收 | 三宿主门禁/纪律/报告结构一致性核对表全项回填 | 🟡 WorkBuddy 已实测可加载可运行，S1–S5 逐项待回填（`docs/跨宿主验收清单.md`） |
 
 v1.0.0 发布后，MINOR 升级承诺不破坏已有报告渲染。
@@ -93,7 +95,7 @@ v0.18 (2026-08-06)
  │  ⚠️ 老用户须重装：旧名目录不会被覆盖，需人工清理
  │
  ▼
-v0.18.1 (2026-08-06, 当前)
+v0.18.1 (2026-08-06)
  │  dataviz skill 借鉴（P0–P2）：模板系列色保色相 re-step 过色彩科学校验
  │  （CVD 色盲分离 / OKLCH 亮度带 / 对比度≥3:1，validate_palette.py 入门禁）
  │  + mark specs 模板兜底（细线 8px 点白环 / 柱宽上限 / 堆叠白缝 / 面积洗色 /
@@ -101,6 +103,10 @@ v0.18.1 (2026-08-06, 当前)
  │  + visualization.md：是否需要图表 / Emphasis 高亮 / 系列数·标注·图例纪律 /
  │    反模式清单（Pareto 为双轴唯一豁免）
  │  PATCH（同 v0.16.1 性质：纪律收紧 + 模板增强，无新模块/契约/流程变更）
+ │
+ ▼
+v0.18.3 (2026-09-03)
+ │  Skill 正文中文化，SkillHub 分发随 v0.18.2–v0.18.3 上线
  │
  ▼
 v0.19
@@ -136,6 +142,20 @@ v2.0.0   （远期）交互式探索阶段、多报告批量生成等架构级�
 - `CHANGELOG.md` 记录所有变更，Release notes 从中提取摘要
 - `[Unreleased]` 段作为下一版的 staging area
 
+发版前对齐以下四处版本号，并核对 SkillHub 的 frontmatter slug 与技能目录名。实际完成哪轮宿主验证，按受测版本回填[验收清单](跨宿主验收清单.md)。
+
+- [Skill frontmatter](../skills/data-analysis-skills/SKILL.md)
+- [Claude Code 插件](../.claude-plugin/plugin.json)
+- [Claude Code 市场条目](../.claude-plugin/marketplace.json)
+- [Codex 插件](../.codex-plugin/plugin.json)
+
+在仓库根目录运行公开冒烟检查。需要准备 SkillHub 分发时，用同一份技能目录做打包预检。
+
+```bash
+python3 -B scripts/smoke_test.py
+skillhub --skip-self-upgrade publish --dry-run --json skills/data-analysis-skills
+```
+
 ```bash
 # 发布流程
 git tag -a v1.0.0 -m "v1.0.0: 首个正式发布版"
@@ -149,6 +169,6 @@ gh release create v1.0.0 \
 ## CHANGELOG 维护规范
 
 - 每个版本段按类型分组：`feat` / `fix` / `docs` / `refactor`
-- 版本号与需求文档版本对齐（需求文档内版本号为准）
+- 发布版号与上述四处交付元数据一致
 - 日期使用 ISO 格式（YYYY-MM-DD）
 - `[Unreleased]` 下的条目在发版时移入具体版本段

@@ -3,9 +3,8 @@
 <!--
   data-analysis-skills 报告模板
   ============================
-  使用方式（Python 端）：
-    把正文 script 中 window.__REPORT_DATA__ 赋值行右侧的数据占位符（REPORT_DATA_JSON，两侧各两条下划线，
-    全模板仅该一处字面量）replace 为 json.dumps(report_data, ensure_ascii=False) 的结果。
+  使用方式：在技能目录以 python3 scripts/render_report.py report_data.json report.html 生成报告。
+    脚本会安全序列化 JSON，再替换正文 script 中 window.__REPORT_DATA__ 右侧的唯一占位符。
   输出为单文件 HTML，依赖经 CDN 引入（固定版本），需联网打开。
 
   数据契约 report_data（叙事文本的 Markdown 支持分两级：
@@ -13,7 +12,7 @@
       —— 空行分段、`### ` 小标题、`- ` 无序列表、`1. ` 有序列表、**加粗**；
     · 其余叙事字段（headline/detail/objectives/insight/quality_summary/recommendations/notes 等）：仅 **加粗** 与换行）：
   {
-    "meta":         {"title", "subtitle", "date", "industry_label", "audience", "lang"},
+    "meta":         {"title", "subtitle", "date", "industry_label", "audience", "lang"}, // en 或 zh-CN（默认）
     "key_findings": [{"headline", "detail", "type": "positive|negative|warning|neutral"}],   // 3-5 条
     "background":   {"narrative", "objectives": ["..."]},
     "data_overview":{"narrative", "stats": [{"label","value","note"}], "quality_summary"},
@@ -51,18 +50,17 @@
 <title>数据分析报告</title>
 <!-- Tailwind Play CDN + typography 插件（均锁版，实测 2026-06-12：200/543KB；plugins 不带 @版本 会 302 至 latest，禁止）：
      typography 承载 narrative 块级排版，主视觉仍由下方自定义 CSS 独立承载 -->
-<script src="https://cdn.tailwindcss.com/3.4.16?plugins=typography@0.5.16"></script>
-<!-- ECharts 5.4.3：主源 bootcdn（国内），失败回退 unpkg（实测 2026-06 均可达）-->
-<script src="https://cdn.bootcdn.net/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
-<script>window.echarts || document.write('<script src="https://unpkg.com/echarts@5.4.3/dist/echarts.min.js"><\/script>')</script>
-<!-- Grid.js 6.2.0（>20 行表格自动交互化）：主源 bootcdn，JS 失败回退 unpkg（实测 2026-06 均可达）；
-     主题 CSS 须先于下方自定义 <style>（覆盖块同特异度后序取胜），用 link onerror 回退备源
-     （CSS 无全局变量可同步探测，不能套用 document.write 模式） -->
-<link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/gridjs/6.2.0/theme/mermaid.min.css"
-      onerror="this.onerror=null;this.href='https://unpkg.com/gridjs@6.2.0/dist/theme/mermaid.min.css'">
-<script src="https://cdn.bootcdn.net/ajax/libs/gridjs/6.2.0/gridjs.umd.js"></script>
-<script>window.gridjs || document.write('<script src="https://unpkg.com/gridjs@6.2.0/dist/gridjs.umd.js"><\/script>')</script>
-<style>
+<script async src="https://cdn.tailwindcss.com/3.4.16?plugins=typography@0.5.16"></script>
+<!-- 按需请求依赖，顺序为主源 bootcdn → 备源 unpkg。 -->
+<template id="report-dependencies">
+  <script data-library="echarts" src="https://cdn.bootcdn.net/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+  <script data-library="echarts" src="https://unpkg.com/echarts@5.4.3/dist/echarts.min.js"></script>
+  <script data-library="gridjs" src="https://cdn.bootcdn.net/ajax/libs/gridjs/6.2.0/gridjs.umd.js"></script>
+  <script data-library="gridjs" src="https://unpkg.com/gridjs@6.2.0/dist/gridjs.umd.js"></script>
+  <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/gridjs/6.2.0/theme/mermaid.min.css">
+  <link rel="stylesheet" href="https://unpkg.com/gridjs@6.2.0/dist/theme/mermaid.min.css">
+</template>
+<style id="report-styles">
   /* ============ 「红印·出版」设计系统（经济学人风：白纸面、红顶条、红/蓝双强调） ============ */
   :root {
     --ink: #121212;          /* 墨黑：标题/重数字 */
@@ -374,9 +372,9 @@
 <body>
 
 <!-- 导出 PDF 按钮（固定右上角，@media print 自动隐藏） -->
-<button class="btn-export-pdf" id="btn-export-pdf" title="打印 / 导出为 PDF 文件">
-  <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-  导出 PDF
+<button type="button" class="btn-export-pdf" id="btn-export-pdf" title="打印 / 导出为 PDF 文件">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+  <span data-en="Export PDF">导出 PDF</span>
 </button>
 
 <div class="fallback-wrap">
@@ -384,7 +382,7 @@
   <!-- 目录（桌面端旁置） -->
   <nav id="toc-nav">
     <div class="toc-inner">
-      <p class="toc-label">目录 · Contents</p>
+      <p class="toc-label" data-en="Contents">目录 · Contents</p>
       <ul id="toc-list"></ul>
     </div>
   </nav>
@@ -394,32 +392,32 @@
 
     <!-- 报头 -->
     <header class="masthead">
-      <p class="masthead-kicker">数据分析报告 · Data Analysis Report</p>
+      <p class="masthead-kicker" data-en="Data Analysis Report">数据分析报告 · Data Analysis Report</p>
       <h1 id="r-title"></h1>
       <p id="r-subtitle"></p>
-      <ul class="meta-row" aria-label="报告信息">
-        <li><span class="c-label">日期</span><span class="c-value" id="r-date"></span></li>
-        <li><span class="c-label">行业</span><span class="c-value" id="r-industry"></span></li>
-        <li><span class="c-label">面向</span><span class="c-value" id="r-audience"></span></li>
+      <ul class="meta-row" id="report-meta" aria-label="报告信息">
+        <li><span class="c-label" data-en="Date">日期</span><span class="c-value" id="r-date"></span></li>
+        <li><span class="c-label" data-en="Industry">行业</span><span class="c-value" id="r-industry"></span></li>
+        <li><span class="c-label" data-en="Audience">面向</span><span class="c-value" id="r-audience"></span></li>
       </ul>
     </header>
 
     <!-- 1 核心发现 -->
     <section id="sec-findings" class="reveal">
-      <div class="section-head"><span class="section-index">01</span><h2 class="section-title">核心发现</h2></div>
+      <div class="section-head"><span class="section-index">01</span><h2 class="section-title" data-en="Key Findings">核心发现</h2></div>
       <div id="findings-list"></div>
     </section>
 
     <!-- 2 分析背景与目标 -->
     <section id="sec-background" class="reveal">
-      <div class="section-head"><span class="section-index">02</span><h2 class="section-title">分析背景与目标</h2></div>
+      <div class="section-head"><span class="section-index">02</span><h2 class="section-title" data-en="Background and Objectives">分析背景与目标</h2></div>
       <div id="bg-narrative" class="narrative prose"></div>
       <ul id="bg-objectives" class="objectives"></ul>
     </section>
 
     <!-- 3 数据概况 -->
     <section id="sec-overview" class="reveal">
-      <div class="section-head"><span class="section-index">03</span><h2 class="section-title">数据概况</h2></div>
+      <div class="section-head"><span class="section-index">03</span><h2 class="section-title" data-en="Data Overview">数据概况</h2></div>
       <div id="ov-narrative" class="narrative prose"></div>
       <div id="ov-stats"></div>
       <p id="ov-quality" class="quality-note"></p>
@@ -430,7 +428,7 @@
 
     <!-- 5 结论与建议 -->
     <section id="sec-conclusions" class="reveal">
-      <div class="section-head"><span class="section-index" id="cc-no">05</span><h2 class="section-title">结论与建议</h2></div>
+      <div class="section-head"><span class="section-index" id="cc-no">05</span><h2 class="section-title" data-en="Conclusions and Recommendations">结论与建议</h2></div>
       <div id="cc-narrative" class="narrative prose"></div>
       <div id="cc-recommendations"></div>
     </section>
@@ -438,51 +436,74 @@
     <!-- 6 附录：数据处理说明（默认折叠） -->
     <section id="sec-appendix" class="reveal">
       <details>
-        <summary>附录：数据处理说明</summary>
+        <summary data-en="Appendix: Data Processing">附录：数据处理说明</summary>
         <div>
-          <h3 class="ap-subhead">清洗与转换决策记录</h3>
+          <h3 class="ap-subhead" data-en="Cleaning and Transformation Decisions">清洗与转换决策记录</h3>
           <ol id="ap-processing" class="ap-list"></ol>
-          <h3 id="ap-methods-title" class="ap-subhead" style="display:none">方法与假设说明</h3>
+          <h3 id="ap-methods-title" class="ap-subhead" data-en="Methods and Assumptions" style="display:none">方法与假设说明</h3>
           <ol id="ap-methods" class="ap-list"></ol>
         </div>
       </details>
-      <p class="colophon">本报告由 data-analysis-skills 生成 · 图表基于 Apache ECharts · 需联网打开以加载图表组件</p>
+      <p class="colophon" data-en="Generated by data-analysis-skills · Charts by Apache ECharts · Internet access required for charts">本报告由 data-analysis-skills 生成 · 图表基于 Apache ECharts · 需联网打开以加载图表组件</p>
     </section>
 
   </main>
 </div>
 
-<script>
+<script type="module">
+try {
 window.__REPORT_DATA__ = __REPORT_DATA_JSON__;
+} catch {
+  window.__REPORT_DATA__ = null;
+}
 
-(function () {
-  const D = window.__REPORT_DATA__;
-  if (!D) { document.body.innerHTML = '<p style="padding:40px">报告数据注入失败：数据占位符未被替换。</p>'; return; }
-  const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  // 行内有限 Markdown：**加粗**
-  const mdInline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-  // 短字段：加粗 + 换行（行为与原 md 完全一致）
-  const md = (s) => mdInline(s).replace(/\n/g, '<br>');
-  // narrative 专用块级 Markdown：空行分段、### 小标题、-/1. 列表（\d{1,3} 防年份误判，兼容 1、）
-  const mdBlock = (s) => {
-    const out = []; let para = [], list = null;
-    const fp = () => { if (para.length) { out.push('<p>' + para.map(mdInline).join('<br>') + '</p>'); para = []; } };
-    const fl = () => { if (list) { out.push('<' + list.t + '>' + list.items.map(i => '<li>' + mdInline(i) + '</li>').join('') + '</' + list.t + '>'); list = null; } };
-    for (const raw of String(s ?? '').split('\n')) {
-      const line = raw.trim(); let m;
-      if (!line) { fp(); fl(); }
-      else if ((m = line.match(/^###\s+(.*)/)))        { fp(); fl(); out.push('<h4>' + mdInline(m[1]) + '</h4>'); }
-      else if ((m = line.match(/^[-*]\s+(.*)/)))       { fp(); if (list && list.t !== 'ul') fl(); list = list || { t: 'ul', items: [] }; list.items.push(m[1]); }
-      else if ((m = line.match(/^\d{1,3}[.、]\s*(.*)/))) { fp(); if (list && list.t !== 'ol') fl(); list = list || { t: 'ol', items: [] }; list.items.push(m[1]); }
-      else { fl(); para.push(line); }
-    }
-    fp(); fl(); return out.join('');
-  };
+const D = window.__REPORT_DATA__;
+const $ = (id) => document.getElementById(id);
+const isEnglish = /^en(?:[-_]|$)/i.test(D?.meta?.lang || '');
+const copy = isEnglish ? {
+  title: 'Data Analysis Report', quality: 'Data quality', figure: 'Figure', table: 'Table', insight: 'Interpretation',
+  positive: 'Positive', negative: 'Risk', warning: 'Watch', neutral: 'Note',
+  high: 'High', medium: 'Medium', low: 'Low', recommendation: 'Recommendation',
+  chartUnavailable: 'The chart library could not load. Check your internet connection and reload the report.',
+} : {
+  title: '数据分析报告', quality: '数据质量', figure: '图', table: '表', insight: '解读',
+  positive: '正向', negative: '风险', warning: '关注', neutral: '提示',
+  high: '高', medium: '中', low: '低', recommendation: '建议',
+  chartUnavailable: '图表库加载失败。请检查网络连接后重新打开报告。',
+};
 
-  /* ---------- 报头与元信息 ---------- */
-  document.title = D.meta.title || '数据分析报告';
-  $('r-title').textContent = D.meta.title || '数据分析报告';
+function localizePage() {
+  if (!isEnglish) return;
+  document.documentElement.lang = 'en';
+  document.querySelectorAll('[data-en]').forEach(el => { el.textContent = el.dataset.en; });
+  $('report-meta').setAttribute('aria-label', 'Report information');
+  $('btn-export-pdf').title = 'Print or export as PDF';
+}
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// 行内有限 Markdown：**加粗**
+const mdInline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+// 短字段：加粗 + 换行（行为与原 md 完全一致）
+const md = (s) => mdInline(s).replace(/\n/g, '<br>');
+// narrative 专用块级 Markdown：空行分段、### 小标题、-/1. 列表（\d{1,3} 防年份误判，兼容 1、）
+const mdBlock = (s) => {
+  const out = []; let para = [], list = null;
+  const fp = () => { if (para.length) { out.push('<p>' + para.map(mdInline).join('<br>') + '</p>'); para = []; } };
+  const fl = () => { if (list) { out.push('<' + list.t + '>' + list.items.map(i => '<li>' + mdInline(i) + '</li>').join('') + '</' + list.t + '>'); list = null; } };
+  for (const raw of String(s ?? '').split('\n')) {
+    const line = raw.trim(); let m;
+    if (!line) { fp(); fl(); }
+    else if ((m = line.match(/^###\s+(.*)/)))        { fp(); fl(); out.push('<h4>' + mdInline(m[1]) + '</h4>'); }
+    else if ((m = line.match(/^[-*]\s+(.*)/)))       { fp(); if (list && list.t !== 'ul') fl(); list = list || { t: 'ul', items: [] }; list.items.push(m[1]); }
+    else if ((m = line.match(/^\d{1,3}[.、]\s*(.*)/))) { fp(); if (list && list.t !== 'ol') fl(); list = list || { t: 'ol', items: [] }; list.items.push(m[1]); }
+    else { fl(); para.push(line); }
+  }
+  fp(); fl(); return out.join('');
+};
+
+/* ---------- 报头与元信息 ---------- */
+function renderHeader() {
+  document.title = D.meta.title || copy.title;
+  $('r-title').textContent = document.title;
   $('r-subtitle').textContent = D.meta.subtitle || '';
   $('r-date').textContent = D.meta.date || '';
   $('r-industry').textContent = D.meta.industry_label || '';
@@ -490,12 +511,14 @@ window.__REPORT_DATA__ = __REPORT_DATA_JSON__;
   ['r-date', 'r-industry', 'r-audience'].forEach(id => {
     const el = $(id); if (!el.textContent) el.closest('li').style.display = 'none';
   });
+}
 
-  /* ---------- 1 核心发现 ---------- */
-  const tone = { positive: ['t-positive', '正向'], negative: ['t-negative', '风险'],
-                 warning:  ['t-warning', '关注'],  neutral:  ['t-neutral', '提示'] };
+/* ---------- 1 核心发现 ---------- */
+function renderFindings() {
+  const tone = { positive: ['t-positive', copy.positive], negative: ['t-negative', copy.negative],
+                 warning:  ['t-warning', copy.warning],  neutral:  ['t-neutral', copy.neutral] };
   $('findings-list').innerHTML = (D.key_findings || []).map((f, i) => {
-    const [cls, tag] = tone[f.type] || tone.neutral;
+    const [cls, tag] = Object.hasOwn(tone, f.type) ? tone[f.type] : tone.neutral;
     return `
     <article class="finding">
       <span class="finding-no ${cls}">${String(i + 1).padStart(2, '0')}</span>
@@ -506,12 +529,16 @@ window.__REPORT_DATA__ = __REPORT_DATA_JSON__;
       <span class="finding-tag ${cls}">${tag}</span>
     </article>`;
   }).join('');
+}
 
-  /* ---------- 2 背景与目标 ---------- */
+/* ---------- 2 背景与目标 ---------- */
+function renderBackground() {
   $('bg-narrative').innerHTML = mdBlock(D.background?.narrative || '');
   $('bg-objectives').innerHTML = (D.background?.objectives || []).map(o => `<li>${md(o)}</li>`).join('');
+}
 
-  /* ---------- 3 数据概况 ---------- */
+/* ---------- 3 数据概况 ---------- */
+function renderOverview() {
   $('ov-narrative').innerHTML = mdBlock(D.data_overview?.narrative || '');
   $('ov-stats').innerHTML = (D.data_overview?.stats || []).map(s => `
     <div class="stat">
@@ -519,90 +546,113 @@ window.__REPORT_DATA__ = __REPORT_DATA_JSON__;
       <p class="stat-value">${esc(s.value)}</p>
       ${s.note ? `<p class="stat-note">${esc(s.note)}</p>` : ''}
     </div>`).join('');
-  $('ov-quality').innerHTML = '<span class="q-label">数据质量</span>' + md(D.data_overview?.quality_summary || '—');
+  $('ov-quality').innerHTML = `<span class="q-label">${copy.quality}</span>` + md(D.data_overview?.quality_summary || '—');
+}
 
-  /* ---------- 4 深入分析 ---------- */
-  const chartJobs = [];
-  let figNo = 0, tabNo = 0;
-  const numLike = (v) => /^[\s¥$€＋+\-−]*[\d,.]+\s*[%％万亿kKmMwW]*\s*$/.test(String(v ?? '').trim());
-  // 表格双模式：≤TBL_STATIC_MAX 行直出静态出版表；超过则交 Grid.js 交互表（分页/搜索/排序）
-  const TBL_STATIC_MAX = 20;
-  const gridJobs = [];
-  // 解析展示格式字符串为可比数字："¥1,200,000"→1200000、"12.4%"→12.4、"3.2万"→32000；失败返 null
-  const parseNum = (v) => {
-    const s = String(v ?? '').trim().replace(/[¥$€,\s＋+]/g, '').replace(/％/g, '%').replace(/−/g, '-');
-    const n = parseFloat(s);
-    if (isNaN(n)) return null;
-    return n * (/亿/.test(s) ? 1e8 : /[万wW]/.test(s) ? 1e4 : /[mM]$/.test(s) ? 1e6 : /[kK]$/.test(s) ? 1e3 : 1);
-  };
-  const numCompare = (a, b) => {
-    const x = parseNum(a), y = parseNum(b);
-    if (x === null && y === null) return 0;
-    if (x === null) return 1;          // 非数值（"—"等）排后；desc 时被库取反，接受
-    if (y === null) return -1;
-    return x > y ? 1 : x < y ? -1 : 0;
-  };
-  const GRID_LANG = {
-    search: { placeholder: '搜索表格内容…' },
-    sort: { sortAsc: '升序排列', sortDesc: '降序排列' },
-    pagination: { previous: '上一页', next: '下一页',
-      navigate: (page, pages) => `第 ${page} 页，共 ${pages} 页`,
-      page: (page) => `第 ${page} 页`,
-      showing: '当前显示', to: '至', of: '条，共', results: () => '条记录' },
-    loading: '加载中…', noRecordsFound: '没有匹配的记录', error: '表格数据加载出错',
-  };
-  // 静态出版表：≤20 行的直出路径，也是 Grid.js 双源皆失败时的降级渲染（拼接与历史版本逐字一致）
-  const staticTableHtml = (t, numCols) => `
-          <table>
-            <thead><tr>${(t.columns || []).map((c, ci) => `<th${numCols[ci] ? ' class="num"' : ''}>${esc(c)}</th>`).join('')}</tr></thead>
-            <tbody>${(t.rows || []).map(r => `<tr>
-              ${r.map((v, ci) => `<td${numCols[ci] ? ' class="num"' : ''}>${esc(v)}</td>`).join('')}</tr>`).join('')}
-            </tbody>
-          </table>`;
-  $('analysis-sections').innerHTML = (D.sections || []).map((sec, si) => `
-    <section id="${esc(sec.id)}" class="reveal">
-      <div class="section-head"><span class="section-index">${String(si + 4).padStart(2, '0')}</span><h2 class="section-title">${esc(sec.title)}</h2></div>
-      ${sec.narrative ? `<div class="narrative prose">${mdBlock(sec.narrative)}</div>` : ''}
-      ${(sec.charts || []).map(ch => {
-        chartJobs.push(ch); figNo += 1;
-        return `
-        <figure class="figure" style="margin-left:0;margin-right:0">
-          <figcaption>
-            <div class="figure-mark"></div>
-            <p class="figure-title">${esc(ch.title)}</p>
-            <p class="figure-sub"><span>${esc(ch.question || '')}</span><span class="figure-no">图 ${figNo}</span></p>
-          </figcaption>
-          <div id="${esc(ch.id)}" class="chart-box" style="height:${(ch.height || 400)}px"></div>
-          <div class="figure-insight"><span class="insight-label">解读</span>${md(ch.insight || '')}</div>
-        </figure>`;
-      }).join('')}
-      ${(sec.tables || []).map(t => {
-        tabNo += 1;
-        const numCols = (t.columns || []).map((_, ci) => {
-          const vals = (t.rows || []).map(r => r[ci]).filter(v => String(v ?? '').trim() !== '');
-          return vals.length > 0 && vals.filter(numLike).length / vals.length > 0.6;
-        });
-        const head = `
-        <div class="table-block">
-          <div class="figure-mark"></div>
-          <p class="tbl-title">${esc(t.title)}</p>
-          <p class="tbl-sub"><span class="figure-no">表 ${tabNo}</span></p>`;
-        if ((t.rows || []).length <= TBL_STATIC_MAX) return `${head}${staticTableHtml(t, numCols)}
-        </div>`;
-        const gid = `tbl-grid-${tabNo}`;        // >20 行：先出空容器，交 renderGrids 渲染
-        gridJobs.push({ gid, t, numCols });
-        return `${head}
-          <div id="${gid}"></div>
-        </div>`;
-      }).join('')}
-    </section>`).join('');
+/* ---------- 4 深入分析 ---------- */
+const numLike = (v) => /^[\s¥$€＋+\-−]*[\d,.]+\s*[%％万亿kKmMwW]*\s*$/.test(String(v ?? '').trim());
+// 表格双模式：≤TBL_STATIC_MAX 行直出静态出版表；超过则交 Grid.js 交互表（分页/搜索/排序）
+const TBL_STATIC_MAX = 20;
+// 解析展示格式字符串为可比数字："¥1,200,000"→1200000、"12.4%"→12.4、"3.2万"→32000；失败返 null
+const parseNum = (v) => {
+  const s = String(v ?? '').trim().replace(/[¥$€,\s＋+]/g, '').replace(/％/g, '%').replace(/−/g, '-');
+  const n = parseFloat(s);
+  if (isNaN(n)) return null;
+  return n * (/亿/.test(s) ? 1e8 : /[万wW]/.test(s) ? 1e4 : /[mM]$/.test(s) ? 1e6 : /[kK]$/.test(s) ? 1e3 : 1);
+};
+const numCompare = (a, b) => {
+  const x = parseNum(a), y = parseNum(b);
+  if (x === null && y === null) return 0;
+  if (x === null) return 1;          // 非数值（"—"等）排后；desc 时被库取反，接受
+  if (y === null) return -1;
+  return x > y ? 1 : x < y ? -1 : 0;
+};
+const GRID_LANG = isEnglish ? {
+  search: { placeholder: 'Search table…' },
+  sort: { sortAsc: 'Sort ascending', sortDesc: 'Sort descending' },
+  pagination: { previous: 'Previous', next: 'Next',
+    navigate: (page, pages) => `Page ${page} of ${pages}`,
+    page: (page) => `Page ${page}`,
+    showing: 'Showing', to: 'to', of: 'of', results: () => 'records' },
+  loading: 'Loading…', noRecordsFound: 'No matching records', error: 'Could not load table data',
+} : {
+  search: { placeholder: '搜索表格内容…' },
+  sort: { sortAsc: '升序排列', sortDesc: '降序排列' },
+  pagination: { previous: '上一页', next: '下一页',
+    navigate: (page, pages) => `第 ${page} 页，共 ${pages} 页`,
+    page: (page) => `第 ${page} 页`,
+    showing: '当前显示', to: '至', of: '条，共', results: () => '条记录' },
+  loading: '加载中…', noRecordsFound: '没有匹配的记录', error: '表格数据加载出错',
+};
+// 静态出版表：≤20 行的直出路径，也是 Grid.js 双源皆失败时的降级渲染（拼接与历史版本逐字一致）
+const staticTableHtml = (t, numCols) => `
+        <table>
+          <thead><tr>${(t.columns || []).map((c, ci) => `<th${numCols[ci] ? ' class="num"' : ''}>${esc(c)}</th>`).join('')}</tr></thead>
+          <tbody>${(t.rows || []).map(r => `<tr>
+            ${r.map((v, ci) => `<td${numCols[ci] ? ' class="num"' : ''}>${esc(v)}</td>`).join('')}</tr>`).join('')}
+          </tbody>
+        </table>`;
+function chartHtml(ch, number) {
+  const height = Number(ch.height);
+  return `
+  <figure class="figure" style="margin-left:0;margin-right:0">
+    <figcaption>
+      <div class="figure-mark"></div>
+      <p class="figure-title">${esc(ch.title)}</p>
+      <p class="figure-sub"><span>${esc(ch.question || '')}</span><span class="figure-no">${copy.figure} ${number}</span></p>
+    </figcaption>
+    <div id="${esc(ch.id)}" class="chart-box" style="height:${Number.isFinite(height) && height > 0 ? height : 400}px"></div>
+    <div class="figure-insight"><span class="insight-label">${copy.insight}</span>${md(ch.insight || '')}</div>
+  </figure>`;
+}
 
-  /* ---------- 5 结论与建议 ---------- */
-  $('cc-no').textContent = String((D.sections || []).length + 4).padStart(2, '0');
+function tableHtml(t, number, gridJobs) {
+  const numCols = (t.columns || []).map((_, ci) => {
+    const vals = (t.rows || []).map(r => r[ci]).filter(v => String(v ?? '').trim() !== '');
+    return vals.length > 0 && vals.filter(numLike).length / vals.length > 0.6;
+  });
+  const head = `
+  <div class="table-block">
+    <div class="figure-mark"></div>
+    <p class="tbl-title">${esc(t.title)}</p>
+    <p class="tbl-sub"><span class="figure-no">${copy.table} ${number}</span></p>`;
+  if ((t.rows || []).length <= TBL_STATIC_MAX) return `${head}${staticTableHtml(t, numCols)}
+  </div>`;
+  const gid = `tbl-grid-${number}`;        // >20 行：先出空容器，交 renderGrids 渲染
+  gridJobs.push({ gid, t, numCols });
+  return `${head}
+    <div id="${gid}"></div>
+  </div>`;
+}
+
+function renderAnalysis(sections) {
+  const chartJobs = [], gridJobs = [];
+  let tableCount = 0;
+  $('analysis-sections').innerHTML = sections.map((sec, si) => {
+    const charts = (sec.charts || []).map(ch => {
+      chartJobs.push(ch);
+      return chartHtml(ch, chartJobs.length);
+    }).join('');
+    const tables = (sec.tables || []).map(t => tableHtml(t, ++tableCount, gridJobs)).join('');
+    return `
+      <section id="${esc(sec.id)}" class="reveal">
+        <div class="section-head"><span class="section-index">${String(si + 4).padStart(2, '0')}</span><h2 class="section-title">${esc(sec.title)}</h2></div>
+        ${sec.narrative ? `<div class="narrative prose">${mdBlock(sec.narrative)}</div>` : ''}
+        ${charts}${tables}
+      </section>`;
+  }).join('');
+  return { chartJobs, gridJobs };
+}
+
+/* ---------- 5 结论与建议 ---------- */
+function renderConclusions(sectionCount) {
+  $('cc-no').textContent = String(sectionCount + 4).padStart(2, '0');
   $('cc-narrative').innerHTML = mdBlock(D.conclusions?.narrative || '');
-  const prio = { '高': ['p-high', '高'], '中': ['p-mid', '中'], '低': ['p-low', '低'] };
+  const high = ['p-high', copy.high], medium = ['p-mid', copy.medium], low = ['p-low', copy.low];
+  const prio = { '高': high, '中': medium, '低': low, high, medium, low };
   $('cc-recommendations').innerHTML = (D.conclusions?.recommendations || []).map((r, i) => {
-    const [cls, label] = prio[r.priority] || ['p-low', r.priority || '建议'];
+    const key = String(r.priority ?? '').trim().toLowerCase();
+    const [cls, label] = Object.hasOwn(prio, key) ? prio[key] : ['p-low', r.priority || copy.recommendation];
     return `
     <div class="rec">
       <span class="rec-prio ${cls}">${esc(label)}</span>
@@ -610,22 +660,27 @@ window.__REPORT_DATA__ = __REPORT_DATA_JSON__;
         ${r.detail ? `<p class="rec-detail">${md(r.detail)}</p>` : ''}</div>
     </div>`;
   }).join('');
+}
 
-  /* ---------- 6 附录 ---------- */
+/* ---------- 6 附录 ---------- */
+function renderAppendix() {
   $('ap-processing').innerHTML = (D.appendix?.processing_notes || []).map(n => `<li>${md(n)}</li>`).join('');
   const mn = D.appendix?.methods_notes || [];
   if (mn.length) { $('ap-methods-title').style.display = ''; $('ap-methods').innerHTML = mn.map(n => `<li>${md(n)}</li>`).join(''); }
+}
 
-  /* ---------- 目录 ---------- */
+/* ---------- 目录 ---------- */
+function renderContents(sections) {
+  const heading = (id) => [id, $(id).querySelector('.section-title, summary').textContent];
   const tocItems = [
-    ['sec-findings', '核心发现'], ['sec-background', '分析背景与目标'], ['sec-overview', '数据概况'],
-    ...(D.sections || []).map(s => [s.id, s.title]),
-    ['sec-conclusions', '结论与建议'], ['sec-appendix', '附录：数据处理说明'],
+    heading('sec-findings'), heading('sec-background'), heading('sec-overview'),
+    ...sections.map(s => [s.id, s.title]),
+    heading('sec-conclusions'), heading('sec-appendix'),
   ];
   $('toc-list').innerHTML = tocItems.map(([id, label], i) =>
     `<li><a href="#${esc(id)}" data-sec="${esc(id)}"><span class="toc-no">${String(i + 1).padStart(2, '0')}</span><span>${esc(label)}</span></a></li>`).join('');
 
-  /* ---------- 滚动显现 + 目录跟随 ---------- */
+  // 显现新进入视口的段落，并同步高亮目录。
   if (window.IntersectionObserver) {
     const revealObs = new IntersectionObserver((es) => es.forEach(e => {
       if (e.isIntersecting) { e.target.classList.add('on'); revealObs.unobserve(e.target); }
@@ -642,100 +697,192 @@ window.__REPORT_DATA__ = __REPORT_DATA_JSON__;
   } else {
     document.querySelectorAll('.reveal').forEach(el => el.classList.add('on'));
   }
+}
 
-  /* ---------- ECharts 渲染 ---------- */
-  function renderCharts() {
-    if (!window.echarts) { setTimeout(renderCharts, 300); return; }  // 等待备源加载
-    // economist 主题：「红印·出版」同源色板；option 自带配置优先于主题
-    // 系列色经色彩科学校验（workspace/validate_palette.py，OKLCH 亮度带/色度下限/
-    // Machado CVD 分离/对比度≥3:1 全过，white 表面）——改动任何 hex 须重跑该校验
-    const FONT = '-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
-    const AXIS = { axisLine: { lineStyle: { color: '#121212' } }, axisTick: { lineStyle: { color: '#c9c9c9' } },
-                   axisLabel: { color: '#6b6b6b' }, splitLine: { lineStyle: { color: '#e3e3e3' } },
-                   nameTextStyle: { color: '#9a9a9a' } };
-    echarts.registerTheme('economist', {
-      color: ['#006ba6', '#11a2b8', '#e3120b', '#d18221', '#189fa2', '#963c4c', '#20578d', '#a5762e'],
-      backgroundColor: 'transparent',
-      textStyle: { fontFamily: FONT, color: '#6b6b6b' },
-      categoryAxis: AXIS, valueAxis: AXIS, timeAxis: AXIS, logAxis: AXIS,
-      legend: { textStyle: { color: '#404040', fontFamily: FONT } },
-      title: { textStyle: { color: '#121212', fontFamily: FONT }, subtextStyle: { color: '#9a9a9a' } },
-      tooltip: { backgroundColor: '#ffffff', borderColor: '#dcdcdc', borderWidth: 1,
-                 textStyle: { color: '#121212', fontFamily: FONT },
-                 extraCssText: 'box-shadow:0 4px 14px rgba(0,0,0,.10)' },
-      toolbox: { iconStyle: { borderColor: '#9a9a9a' } },
-      dataZoom: { borderColor: '#c9c9c9', fillerColor: 'rgba(0,107,166,0.08)',
-                  handleStyle: { color: '#006ba6' }, textStyle: { color: '#9a9a9a' } },
-      visualMap: { textStyle: { color: '#6b6b6b' } },
-      // mark specs（源自 dataviz skill）：2px 细线 + 8px 实心点标记；点/柱段/饼段一律以
-      // 2px 纸面白描边做分隔（surface gap/ring）——重叠与堆叠靠白缝区分，不靠深色描边
-      line: { symbol: 'circle', symbolSize: 8, lineStyle: { width: 2 },
-              itemStyle: { borderColor: '#ffffff', borderWidth: 2 } },
-      bar: { itemStyle: { borderColor: '#ffffff', borderWidth: 2 } },
-      pie: { itemStyle: { borderColor: '#ffffff', borderWidth: 2 } },
-      scatter: { itemStyle: { borderColor: '#ffffff', borderWidth: 2 } },
-    });
-    // mark specs 兜底（布局属性主题不生效，setOption 前补；option 已显式设置的一律不碰）
-    const LINE_SYMBOL_MAX = 50;   // 折线超过 50 点不画点标记（hover 强调时仍显示）
-    // 数值渐变单色 ramp（数据蓝同色相浅→深，OKLCH 等距校验过）：ECharts visualMap
-    // 默认色带是彩虹系，违反「数值 = 单色相亮度渐变」纪律，未显式设 inRange 时以此兜底
-    const SEQ_RAMP = ['#d5ebfe', '#91c1e8', '#5196ca', '#016ca7', '#034c77'];
-    function applyMarkSpecs(option) {
-      const list = Array.isArray(option.series) ? option.series : (option.series ? [option.series] : []);
-      list.forEach(s => {
-        if (s.type === 'bar' && s.barMaxWidth == null) s.barMaxWidth = 24;   // 柱不填满槽位，留呼吸感
-        if (s.type === 'line') {
-          if (s.showSymbol == null && (s.data || []).length > LINE_SYMBOL_MAX) s.showSymbol = false;
-          if (s.areaStyle && typeof s.areaStyle === 'object' && s.areaStyle.opacity == null)
-            s.areaStyle.opacity = 0.12;   // 面积是洗色不是色块，不得盖住网格
-        }
-      });
-      const vms = Array.isArray(option.visualMap) ? option.visualMap : (option.visualMap ? [option.visualMap] : []);
-      vms.forEach(v => { if (v.inRange == null) v.inRange = { color: SEQ_RAMP }; });
-      return option;
-    }
-    const instances = chartJobs.map(ch => {
-      const el = document.getElementById(ch.id);
-      if (!el || !ch.option) return null;
-      const inst = echarts.init(el, 'economist');
-      inst.setOption(applyMarkSpecs(ch.option));
-      return inst;
-    }).filter(Boolean);
-    window.addEventListener('resize', () => instances.forEach(i => i.resize()));
-  }
-  renderCharts();
+/* ---------- 按需加载 CDN 库 ---------- */
+const CDN_TIMEOUT_MS = 4000;
 
-  /* ---------- Grid.js 渲染（>20 行交互表） ---------- */
-  function renderGrids(tries) {
-    if (!gridJobs.length) return;
-    if (!window.gridjs) {
-      if (tries > 20) {   // ~6 秒双源皆失败：降级为静态全量表，数据不丢
-        gridJobs.forEach(j => { document.getElementById(j.gid).outerHTML = staticTableHtml(j.t, j.numCols); });
-        return;
+function requestScript(name, url, getAcceptedLibrary) {
+  return new Promise(resolve => {
+    const script = document.createElement('script');
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      script.remove();
+      resolve();
+    }, CDN_TIMEOUT_MS);
+
+    function finish(loaded) {
+      clearTimeout(timeout);
+      script.onload = null;
+      script.onerror = null;
+      if (!loaded) script.remove();
+      if (!timedOut) {
+        resolve(loaded ? window[name] : undefined);
+      } else if (loaded) {
+        // A script can finish executing after it was removed. Keep the library that rendered the report.
+        const accepted = getAcceptedLibrary();
+        if (accepted) window[name] = accepted;
       }
-      setTimeout(() => renderGrids(tries + 1), 300); return;
     }
-    gridJobs.forEach(j => {
-      new gridjs.Grid({
-        // 数字列：解析值排序 + data-num 对齐钩子；attributes 禁注 class/style（会覆盖 autoWidth 列宽）
-        columns: (j.t.columns || []).map((c, ci) => (j.numCols[ci]
-          ? { name: c, sort: { compare: numCompare }, attributes: { 'data-num': '' } }
-          : { name: c })),
-        data: j.t.rows || [],
-        sort: true,
-        search: true,
-        pagination: { limit: 15, summary: true },   // 阈值 21 行起步，恒有 ≥2 页，分页不空转
-        language: GRID_LANG,
-      }).render(document.getElementById(j.gid));
-    });
-  }
-  renderGrids(0);
 
-  /* ---------- 导出 PDF（浏览器原生打印，100% CSS 保真） ---------- */
-  document.getElementById('btn-export-pdf').addEventListener('click', function () {
-    window.print();
+    script.onload = () => finish(true);
+    script.onerror = () => finish(false);
+    script.src = url;
+    document.head.appendChild(script);
   });
-})();
+}
+
+async function loadLibrary(name) {
+  if (window[name]) return window[name];
+  const sources = $('report-dependencies').content.querySelectorAll(`script[data-library="${name}"]`);
+  let accepted;
+  for (const source of sources) {
+    accepted = window[name] || await requestScript(name, source.src, () => accepted);
+    if (accepted) break;
+  }
+  return accepted || window[name];
+}
+
+function loadGridStyles() {
+  const [primary, fallback] = $('report-dependencies').content.querySelectorAll('link');
+  const stylesheet = document.createElement('link');
+  stylesheet.rel = 'stylesheet';
+  stylesheet.href = primary.href;
+  stylesheet.onerror = () => {
+    stylesheet.onerror = null;
+    stylesheet.href = fallback.href;
+  };
+  // 自定义报告样式后置，覆盖表格库的默认主题。
+  $('report-styles').before(stylesheet);
+}
+
+/* ---------- ECharts 渲染 ---------- */
+function registerChartTheme(echarts) {
+  // economist 主题：「红印·出版」同源色板；option 自带配置优先于主题
+  // 系列色经色彩科学校验（workspace/validate_palette.py，OKLCH 亮度带/色度下限/
+  // Machado CVD 分离/对比度≥3:1 全过，white 表面）——改动任何 hex 须重跑该校验
+  const FONT = '-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+  const AXIS = { axisLine: { lineStyle: { color: '#121212' } }, axisTick: { lineStyle: { color: '#c9c9c9' } },
+                 axisLabel: { color: '#6b6b6b' }, splitLine: { lineStyle: { color: '#e3e3e3' } },
+                 nameTextStyle: { color: '#9a9a9a' } };
+  echarts.registerTheme('economist', {
+    color: ['#006ba6', '#11a2b8', '#e3120b', '#d18221', '#189fa2', '#963c4c', '#20578d', '#a5762e'],
+    backgroundColor: 'transparent',
+    textStyle: { fontFamily: FONT, color: '#6b6b6b' },
+    categoryAxis: AXIS, valueAxis: AXIS, timeAxis: AXIS, logAxis: AXIS,
+    legend: { textStyle: { color: '#404040', fontFamily: FONT } },
+    title: { textStyle: { color: '#121212', fontFamily: FONT }, subtextStyle: { color: '#9a9a9a' } },
+    tooltip: { backgroundColor: '#ffffff', borderColor: '#dcdcdc', borderWidth: 1,
+               textStyle: { color: '#121212', fontFamily: FONT },
+               extraCssText: 'box-shadow:0 4px 14px rgba(0,0,0,.10)' },
+    toolbox: { iconStyle: { borderColor: '#9a9a9a' } },
+    dataZoom: { borderColor: '#c9c9c9', fillerColor: 'rgba(0,107,166,0.08)',
+                handleStyle: { color: '#006ba6' }, textStyle: { color: '#9a9a9a' } },
+    visualMap: { textStyle: { color: '#6b6b6b' } },
+    // mark specs（源自 dataviz skill）：2px 细线 + 8px 实心点标记；点/柱段/饼段一律以
+    // 2px 纸面白描边做分隔（surface gap/ring）——重叠与堆叠靠白缝区分，不靠深色描边
+    line: { symbol: 'circle', symbolSize: 8, lineStyle: { width: 2 },
+            itemStyle: { borderColor: '#ffffff', borderWidth: 2 } },
+    bar: { itemStyle: { borderColor: '#ffffff', borderWidth: 2 } },
+    pie: { itemStyle: { borderColor: '#ffffff', borderWidth: 2 } },
+    scatter: { itemStyle: { borderColor: '#ffffff', borderWidth: 2 } },
+  });
+}
+
+// mark specs 兜底（布局属性主题不生效，setOption 前补；option 已显式设置的一律不碰）
+const LINE_SYMBOL_MAX = 50;   // 折线超过 50 点不画点标记（hover 强调时仍显示）
+// 数值渐变单色 ramp（数据蓝同色相浅→深，OKLCH 等距校验过）：ECharts visualMap
+// 默认色带是彩虹系，违反「数值 = 单色相亮度渐变」纪律，未显式设 inRange 时以此兜底
+const SEQ_RAMP = ['#d5ebfe', '#91c1e8', '#5196ca', '#016ca7', '#034c77'];
+function applyMarkSpecs(option) {
+  const list = Array.isArray(option.series) ? option.series : (option.series ? [option.series] : []);
+  list.forEach(s => {
+    if (s.type === 'bar' && s.barMaxWidth == null) s.barMaxWidth = 24;   // 柱不填满槽位，留呼吸感
+    if (s.type === 'line') {
+      if (s.showSymbol == null && (s.data || []).length > LINE_SYMBOL_MAX) s.showSymbol = false;
+      if (s.areaStyle && typeof s.areaStyle === 'object' && s.areaStyle.opacity == null)
+        s.areaStyle.opacity = 0.12;   // 面积是洗色不是色块，不得盖住网格
+    }
+  });
+  const vms = Array.isArray(option.visualMap) ? option.visualMap : (option.visualMap ? [option.visualMap] : []);
+  vms.forEach(v => { if (v.inRange == null) v.inRange = { color: SEQ_RAMP }; });
+  return option;
+}
+
+async function renderCharts(chartJobs) {
+  if (!chartJobs.length) return;
+  const echarts = await loadLibrary('echarts');
+  if (!echarts) {
+    chartJobs.forEach(ch => {
+      const chart = $(ch.id);
+      if (!chart) return;
+      chart.style.height = 'auto';
+      const notice = document.createElement('p');
+      notice.setAttribute('role', 'status');
+      notice.textContent = copy.chartUnavailable;
+      chart.appendChild(notice);
+    });
+    return;
+  }
+  registerChartTheme(echarts);
+  const instances = chartJobs.map(ch => {
+    const el = document.getElementById(ch.id);
+    if (!el || !ch.option) return null;
+    const inst = echarts.init(el, 'economist', { locale: isEnglish ? 'EN' : 'ZH' });
+    inst.setOption(applyMarkSpecs(ch.option));
+    return inst;
+  }).filter(Boolean);
+  window.addEventListener('resize', () => instances.forEach(i => i.resize()));
+}
+
+/* ---------- Grid.js 渲染（>20 行交互表） ---------- */
+async function renderGrids(gridJobs) {
+  if (!gridJobs.length) return;
+  loadGridStyles();
+  const gridjs = await loadLibrary('gridjs');
+  if (!gridjs) {
+    gridJobs.forEach(j => { $(j.gid).outerHTML = staticTableHtml(j.t, j.numCols); });
+    return;
+  }
+  gridJobs.forEach(j => {
+    new gridjs.Grid({
+      // 数字列：解析值排序 + data-num 对齐钩子；attributes 禁注 class/style（会覆盖 autoWidth 列宽）
+      columns: (j.t.columns || []).map((c, ci) => (j.numCols[ci]
+        ? { name: c, sort: { compare: numCompare }, attributes: { 'data-num': '' } }
+        : { name: c })),
+      data: j.t.rows || [],
+      sort: true,
+      search: true,
+      pagination: { limit: 15, summary: true },   // 阈值 21 行起步，恒有 ≥2 页，分页不空转
+      language: GRID_LANG,
+    }).render(document.getElementById(j.gid));
+  });
+}
+/* ---------- 初始化报告 ---------- */
+function initReport() {
+  if (!D?.meta) {
+    const notice = document.createElement('p');
+    notice.textContent = '报告数据注入失败：请用 render_report.py 生成报告。';
+    document.body.replaceChildren(notice);
+    return;
+  }
+  const sections = D.sections || [];
+  localizePage();
+  renderHeader();
+  renderFindings();
+  renderBackground();
+  renderOverview();
+  const { chartJobs, gridJobs } = renderAnalysis(sections);
+  renderConclusions(sections.length);
+  renderAppendix();
+  renderContents(sections);
+  $('btn-export-pdf').addEventListener('click', () => window.print());
+  renderCharts(chartJobs);
+  renderGrids(gridJobs);
+}
+
+initReport();
 </script>
 </body>
 </html>

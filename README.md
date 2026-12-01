@@ -16,12 +16,12 @@ This is an **Agent Skill** for data analysis — one package installs into [Clau
 
 | Host | User-level install path | How far it's verified |
 |------|-------------------------|-----------------------|
-| **Claude Code** | `~/.claude/skills/data-analysis-skills` | Primary host; the full T1–T14 eval suite passes |
-| **Codex CLI** | `~/.codex/skills/data-analysis-skills` | Adapted: task list via `update_plan`, the confirmation gate degrades to numbered plain-text choices; interactive end-to-end and `codex exec` smoke tests passed |
+| **Claude Code** | `~/.claude/skills/data-analysis-skills` | T1–T14 ran against the earlier English instructions. The v0.18.3 Chinese instructions still need a full run |
+| **Codex CLI** | `~/.codex/skills/data-analysis-skills` | Interactive and `codex exec` smoke tests ran on v0.9. See the [cross-host acceptance checklist](docs/跨宿主验收清单.md) for current coverage |
 | **WorkBuddy** | `~/.workbuddy/skills/data-analysis-skills` | Adapted: install path verified on a real machine, and **the author has confirmed it loads and runs in WorkBuddy**; the per-scenario S1–S5 rows of the [cross-host acceptance checklist](docs/跨宿主验收清单.md) are not filled in yet |
 | Other structurally identical tools | that tool's own skills directory | Anything that reads `SKILL.md` + frontmatter + subdirectory resources can load it; not individually tested |
 
-What stays **invariant** across hosts: the five-phase workflow, the Phase 1 confirmation gate, the statistical discipline, and the six-section report structure. What changes is only the **interaction surface**: if the host has a structured-questioning tool it is used (e.g. AskUserQuestion); if not, the questions degrade to numbered plain text and it waits for your reply. If the host has a task-list tool it is used (TodoWrite / update_plan); if not, the phase checklist is printed as plain text. **The gate itself never degrades — only its presentation does.**
+Full reports follow the same five phases, statistical rules, and six-section structure across hosts. An interactive host asks about missing information and waits for your reply. Hosts without a structured question tool use numbered text. Complete instructions proceed straight to analysis. If a non-interactive host needs clarification, it produces standard exploratory data analysis (EDA) and states its assumptions.
 
 ## What it can do for you
 
@@ -32,7 +32,7 @@ What stays **invariant** across hosts: the five-phase workflow, the Phase 1 conf
 
 ## Installation
 
-Pick any one of the three routes below. **Open a new session afterwards** — sessions already running won't see the new skill.
+Pick any one of the four routes below. **Open a new session afterwards** — sessions already running won't see the new skill.
 
 ### Route A: paste the block below to your agent (no commands to type)
 
@@ -123,7 +123,7 @@ cd data-analysis-skills
 bash sync-to-user.sh
 ```
 
-If your skills directories live elsewhere, name them via env vars (this is also how you install into a project-level directory):
+An environment variable overrides one host path. The other hosts still follow the default rules. The script mirrors the destination with `rsync --delete`, so point each override to this skill’s own directory:
 
 ```bash
 DATA_ANALYSIS_CLAUDE_SKILL=/your/path/data-analysis-skills bash sync-to-user.sh
@@ -135,26 +135,35 @@ To upgrade later, `git pull` and run the same command again.
 
 > **The three hosts do not read each other's skill directories** — neither Codex nor WorkBuddy reads `~/.claude/skills/`, and Claude Code does not read `~/.codex/skills/`. Using several hosts means installing into each. The symptom of installing in the wrong place is "the skill simply never appears, with no error at all".
 >
-> **Only want it in one project?** Replace the user-level path with the project-level directory in that project's root: `.claude/skills/` for Claude Code, `.codex/skills/` for Codex, and **`.codebuddy/skills/` for WorkBuddy** — note it is *not* `.workbuddy/`: the user-level directory is `~/.workbuddy/`, but the project-level one keeps the underlying CodeBuddy-kernel name `.codebuddy/`. Get that asymmetry wrong and the skill never shows up.
+> **Only want it in one project?** Replace the user-level path with the project-level directory in that project's root: `.claude/skills/` for Claude Code, `.agents/skills/` for Codex, and **`.codebuddy/skills/` for WorkBuddy** — note it is *not* `.workbuddy/`: the user-level directory is `~/.workbuddy/`, but the project-level one keeps the underlying CodeBuddy-kernel name `.codebuddy/`. Get that asymmetry wrong and the skill never shows up.
 
-### Route D: the SkillHub community registry (no clone, one command)
+### Route D: install or upgrade from SkillHub
 
-[SkillHub](https://skillhub.cn) is a Chinese skill community; this skill is published there as `@user_6733bad6/data-analysis-skills`. Its CLI has two traps — **the command below already works around both, so copy it verbatim**:
+The package on [SkillHub](https://skillhub.cn) is `@user_6733bad6/data-analysis-skills`. Keep `--namespace user_6733bad6` to select this package. The example targets Claude Code and requires `skillhub` and `rsync`. Set `skills_dir` to the appropriate installation path above for another host.
 
 ```bash
-# Installs into Claude Code; swap in ~/.codex/skills or ~/.workbuddy/skills for the other two hosts
-skillhub install data-analysis-skills --namespace user_6733bad6 --dir ~/.claude/skills \
-  && mv ~/.claude/skills/@user_6733bad6/data-analysis-skills ~/.claude/skills/ \
-  && rmdir ~/.claude/skills/@user_6733bad6
+(
+  set -eu
+  skills_dir="$HOME/.claude/skills"
+  dest="$skills_dir/data-analysis-skills"
+  stage="$(mktemp -d)"
+  trap 'rm -rf "$stage"' EXIT
+
+  skillhub install data-analysis-skills --namespace user_6733bad6 --dir "$stage"
+  package="$stage/@user_6733bad6/data-analysis-skills"
+  if [ ! -f "$package/SKILL.md" ] || [ ! -f "$package/assets/report_template.html" ] || [ -L "$dest" ]; then
+    printf '%s\n' "Incomplete SkillHub package or symlink destination: $dest" >&2
+    exit 1
+  fi
+
+  mkdir -p "$dest"
+  rsync -a --checksum --delete "$package/" "$dest/"
+)
 ```
 
-> **Do not drop `--namespace user_6733bad6`.** SkillHub slugs are unique only within a namespace, and `data-analysis-skills` is **also taken by a different skill in someone else's namespace**. Without `--namespace`, the CLI falls back to "remote exact match" and installs that one instead — same directory name, no error whatsoever; you have to open `SKILL.md` to notice you got the wrong package.
->
-> **Do not drop the `mv` + `rmdir` either.** Installing with `--namespace` nests everything one level deeper under `@user_6733bad6/`, and hosts only scan `skills/*/SKILL.md` at that one level — one extra level and **nothing is discovered, again with no error**.
+Run the same block to upgrade. It downloads to a temporary directory, then syncs the package to the location the host scans. Sync removes files that the new version dropped from this skill’s directory. Update symlink installations through their source checkout.
 
-To upgrade later, rerun the same command with `--force` on the `install` step (otherwise it reports `Target exists`).
-
-All four routes install the same skill — **pick exactly one**; several copies means duplicate triggering.
+All four routes install the same skill. **Pick one** to avoid loading duplicate copies.
 
 ## How to use it
 
@@ -166,7 +175,7 @@ All four routes install the same skill — **pick exactly one**; several copies 
 
    You don't need to remember the skill's name — plain language matches it; naming `data-analysis-skills` explicitly works just as well.
 
-2. **Answer a few multiple-choice questions.** Before analyzing, it confirms your industry, analysis goal, and report audience (click-to-pick on hosts with a structured-questioning tool, numbered plain-text choices elsewhere). Don't skip this — it determines what the report analyzes and who it speaks to: an executive summary for your boss, or a detailed diagnosis for the ops team.
+2. **Confirm any missing details.** Analysis starts directly when the industry, goal, audience, data definitions, and any applicable relationship between datasets are clear. In an interactive session, it asks about missing details and waits for a reply. It lists every dataset and confirms the strategy and required keys before joining them.
 
 3. **Get the report.** It walks through data understanding → cleaning → metric computation → analysis → report generation, and delivers an HTML file you open in a browser.
 
@@ -178,7 +187,7 @@ All four routes install the same skill — **pick exactly one**; several copies 
 - **A fixed six-section structure, conclusions first**: Key findings (3–5) → Background & goals → Data overview → Deep-dive analysis (sectioned by industry themes) → Conclusions & recommendations → Appendix: data processing notes
 - **Every chart comes with an interpretation**: what the chart shows and what it implies — it doesn't just dump charts on you
 - **Traceable processing**: how missing values were handled, whether outliers were dropped — every decision is recorded in the appendix
-- **Report language follows your prompt language**: ask in English, get an English report
+- **Chinese and English reports**: a Chinese prompt gets a Chinese report. An English prompt with English data gets English content and controls
 
 ## Supported industries and methods
 
@@ -217,7 +226,7 @@ The skill works under professional discipline — it would rather say less than 
 Check three things: (1) it went into the skills directory of **the host you're actually using** (the three don't read each other's); (2) you copied the `data-analysis-skills` directory itself, not a `skills/` wrapper around it; (3) you opened a **new session** afterwards. In WorkBuddy, the "Skills" panel shows whether it's there.
 
 **The report opens blank / charts don't render?**
-Chart libraries load from CDN, so opening the report requires internet access. The CDNs are chosen to be reachable from mainland China.
+Charts load from a CDN. If both sources fail, each chart shows a message, and the report text and tables remain readable. Check your connection and reopen the file.
 
 **Want a PDF or static images instead?**
 Just say so ("give me static charts" / "export to PDF") and it switches to a static-chart approach; the report itself also has an "Export PDF" button in its top-right corner.
@@ -226,25 +235,29 @@ Just say so ("give me static charts" / "export to PDF") and it switches to a sta
 Analysis runs locally inside your agent using Python. If dependencies like pandas are missing, it tries to install them automatically, with fallbacks if installation fails — generally nothing for you to worry about.
 
 **It asks about my industry and goals — can I skip that?**
-The confirmation step before a full report is deliberate: data that looks like retail data doesn't mean you want a retail reading of it. Ten seconds of choices make the report fit much better. Quick single questions skip this step entirely.
+A full report proceeds when you have specified the industry, goal, audience, data definitions, and any applicable relationship between datasets. A focused statistical question goes directly to the calculation.
 
 ## Repository layout
+
+See the [architecture diagram](docs/architecture.md) for the installation, analysis, and browser rendering flow.
 
 ```
 skills/data-analysis-skills/      # the deliverable itself (this is what gets installed)
   SKILL.md                       #   core layer: five-phase workflow, gate, statistical discipline
   assets/report_template.html    #   single-file HTML report template (header comment = data contract)
+  scripts/render_report.py       #   render JSON with the template
   industries/                    #   9 industry templates (loaded on demand)
   references/                    #   6 method modules (loaded on demand)
   evals/evals.json               #   eval scenario definitions (T1–T14)
 examples/sample_report.html      # sample output: what a report looks like
 .claude-plugin/ .codex-plugin/ .agents/   # plugin marketplace manifests (Route B)
 sync-to-user.sh                  # three-host sync script (Route C)
-docs/                            # versioning plan, cross-host acceptance checklist
+scripts/                         # public smoke test and eval input preparation
+docs/                            # architecture, versioning, and cross-host acceptance
 CHANGELOG.md                     # release notes
 ```
 
-The requirements document and the dev workspace (test data, validators, per-iteration eval runs) stay local and are not published — what ships is the skill itself plus what you need to install it.
+From the repository root, run `python3 -B scripts/smoke_test.py` to check the renderer and shipped example. The [cross-host acceptance checklist](docs/跨宿主验收清单.md) links to synthetic inputs, manual scenarios, and eval path configuration. The full eval datasets and run records live in the maintainer workspace.
 
 ## License
 

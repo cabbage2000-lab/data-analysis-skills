@@ -16,12 +16,12 @@
 
 | 宿主 | 用户级安装位置 | 验证到什么程度 |
 |------|----------------|----------------|
-| **Claude Code** | `~/.claude/skills/data-analysis-skills` | 主力宿主，T1–T14 全量 eval 通过 |
-| **Codex CLI** | `~/.codex/skills/data-analysis-skills` | 已适配：任务清单走 `update_plan`、门禁提问降级为文本编号选择题；交互式全流程与 `codex exec` 冒烟验收通过 |
+| **Claude Code** | `~/.claude/skills/data-analysis-skills` | 英文版曾执行 T1–T14。v0.18.3 中文版尚未重跑全量 eval |
+| **Codex CLI** | `~/.codex/skills/data-analysis-skills` | v0.9 跑过交互式和 `codex exec` 冒烟。当前版行为见[跨宿主验收清单](docs/跨宿主验收清单.md) |
 | **WorkBuddy** | `~/.workbuddy/skills/data-analysis-skills` | 已适配：安装路径已实测就位，**作者已在 WorkBuddy 实测可加载、可运行**；[跨宿主验收清单](docs/跨宿主验收清单.md)的 S1–S5 逐项核对尚未回填 |
 | 其它同构工具 | 该工具自己的 skills 目录 | 只要读 `SKILL.md` + frontmatter + 子目录资源就能加载，未逐一实测 |
 
-跨宿主的**不变量**：五阶段流程、阶段 1 确认门禁、统计纪律、报告六段式结构——这些不因宿主而变。**变的只有交互外观**：宿主有结构化提问工具就用（如 AskUserQuestion），没有就降级成编号文本选择题并等你回复；有任务清单工具就用（TodoWrite / update_plan），没有就打印纯文本阶段清单。**门禁本身从不降级，只有它的呈现方式会降级。**
+完整报告的五阶段流程、统计纪律和六段式结构适用于各宿主。交互会话按需确认缺少的信息，结构化工具不可用时用编号文本并等回复。信息齐备时直接分析。非交互会话缺少必要确认时，输出标准探索性数据分析（EDA），并写明假设。
 
 ## 它能帮你做什么
 
@@ -32,7 +32,7 @@
 
 ## 安装
 
-三种装法任选其一。**装完要新开一个会话**才会加载——已经开着的会话看不到新 skill。
+四种装法任选其一。**装完要新开一个会话**才会加载——已经开着的会话看不到新 skill。
 
 ### 方式 A：把下面这段话粘给你的智能体（最省事，不用敲命令）
 
@@ -122,7 +122,7 @@ cd data-analysis-skills
 bash sync-to-user.sh
 ```
 
-skills 目录不在默认位置时，用环境变量指定（也可以用它装到项目级目录）：
+用环境变量可以覆盖一个宿主的目标目录，其余宿主仍按默认规则同步。脚本用 `rsync --delete` 镜像指定技能目录，请把变量指向该技能目录本身：
 
 ```bash
 DATA_ANALYSIS_CLAUDE_SKILL=/your/path/data-analysis-skills bash sync-to-user.sh
@@ -134,26 +134,35 @@ DATA_ANALYSIS_WORKBUDDY_SKILL=/your/path/data-analysis-skills bash sync-to-user.
 
 > **三个宿主的 skills 目录互不读取**——Codex 与 WorkBuddy 都不读 `~/.claude/skills/`，Claude Code 也不读 `~/.codex/skills/`。几个都用就各装一份。装错位置的表现是「skill 完全不出现，且没有任何报错」。
 >
-> **只想在单个项目里用？** 把用户级路径换成项目根目录下的项目级目录：Claude Code 用 `.claude/skills/`，Codex 用 `.codex/skills/`，**WorkBuddy 用 `.codebuddy/skills/`**——注意不是 `.workbuddy/`：它的用户级目录叫 `~/.workbuddy/`，项目级目录却沿用底层 CodeBuddy 内核的 `.codebuddy/`，这一处不对称写错了 skill 就一个都不出现。
+> **只想在单个项目里用？** 把用户级路径换成项目根目录下的项目级目录：Claude Code 用 `.claude/skills/`，Codex 用 `.agents/skills/`，**WorkBuddy 用 `.codebuddy/skills/`**——注意不是 `.workbuddy/`：它的用户级目录叫 `~/.workbuddy/`，项目级目录却沿用底层 CodeBuddy 内核的 `.codebuddy/`，这一处不对称写错了 skill 就一个都不出现。
 
-### 方式 D：SkillHub 社区源（不用 clone，一条命令装）
+### 方式 D：从 SkillHub 安装或升级
 
-[SkillHub](https://skillhub.cn) 是国内的 skill 社区，本 skill 已上架为 `@user_6733bad6/data-analysis-skills`。它的 CLI 有两个坑，**下面这条命令已经把两个都绕过了，照抄即可**：
+[SkillHub](https://skillhub.cn) 上的包名是 `@user_6733bad6/data-analysis-skills`。保留 `--namespace user_6733bad6` 以选中这个包。下例安装到 Claude Code，需要 `skillhub` 和 `rsync`。装到其他宿主时，按上面的安装位置替换 `skills_dir`。
 
 ```bash
-# 装到 Claude Code；换成 ~/.codex/skills 或 ~/.workbuddy/skills 即装到另两个宿主
-skillhub install data-analysis-skills --namespace user_6733bad6 --dir ~/.claude/skills \
-  && mv ~/.claude/skills/@user_6733bad6/data-analysis-skills ~/.claude/skills/ \
-  && rmdir ~/.claude/skills/@user_6733bad6
+(
+  set -eu
+  skills_dir="$HOME/.claude/skills"
+  dest="$skills_dir/data-analysis-skills"
+  stage="$(mktemp -d)"
+  trap 'rm -rf "$stage"' EXIT
+
+  skillhub install data-analysis-skills --namespace user_6733bad6 --dir "$stage"
+  package="$stage/@user_6733bad6/data-analysis-skills"
+  if [ ! -f "$package/SKILL.md" ] || [ ! -f "$package/assets/report_template.html" ] || [ -L "$dest" ]; then
+    printf '%s\n' "Incomplete SkillHub package or symlink destination: $dest" >&2
+    exit 1
+  fi
+
+  mkdir -p "$dest"
+  rsync -a --checksum --delete "$package/" "$dest/"
+)
 ```
 
-> **`--namespace user_6733bad6` 一个字都不能省。** SkillHub 的 slug 只在各自命名空间内唯一，`data-analysis-skills` 这个名字在别人的命名空间下**也有一个同名 skill**。省掉 `--namespace`，CLI 会走「远程精确匹配」装到那一个上去——落盘目录名一模一样、没有任何报错，你要打开 `SKILL.md` 才会发现装的根本不是这个包。
->
-> **后面两行 `mv` + `rmdir` 也不能省。** 带 `--namespace` 安装会多套一层 `@user_6733bad6/` 目录，而宿主只扫 `skills/*/SKILL.md` 这一层，多一层就**一个都发现不了且同样没有报错**。
+升级时重跑同一段。下载先落到临时目录，再同步到宿主可发现的技能目录。同步会清理该技能目录内已从新版移除的文件，已有的符号链接安装请通过其指向的源码更新。
 
-以后更新：重跑上面这条命令，`install` 那步加 `--force`（否则报 `Target exists`）。
-
-四种方式装的是同一套 skill，**只挑一种**——装多份会在触发时重复。
+四种方式装的是同一套 skill，**只挑一种**，避免重复加载。
 
 ## 怎么用
 
@@ -165,7 +174,7 @@ skillhub install data-analysis-skills --namespace user_6733bad6 --dir ~/.claude/
 
    不用背 skill 名字，说人话就会被匹配到；也可以显式点名 `data-analysis-skills`，两种等价。
 
-2. **回答几个选择题。** 开始分析前它会和你确认行业、分析目标、报告受众（有结构化提问工具的宿主是点选，没有的是编号文本选择题）。别嫌烦——这一步决定报告「分析什么、对谁说话」，是给老板看的经营结论，还是给运营同学看的细节诊断。
+2. **按需确认信息。** 行业、目标、受众、数据口径及适用的多源策略已明确时，直接分析。交互会话有未确认项时会提问并等待回复。多源输入先列出所有数据源，融合前确认关系策略和所需关联键。
 
 3. **拿报告。** 它会依次完成数据理解 → 清洗 → 指标计算 → 分析 → 报告生成，最终交付一个 HTML 文件，用浏览器打开即可。
 
@@ -177,7 +186,7 @@ skillhub install data-analysis-skills --namespace user_6733bad6 --dir ~/.claude/
 - **固定六段式、结论先行**：核心发现（3–5 条）→ 分析背景与目标 → 数据概况 → 深入分析（按行业主题分节）→ 结论与建议 → 附录·数据处理说明
 - **每张图配一段解读**：图说明什么、意味着什么，而不是把图扔给你自己看
 - **处理过程可追溯**：缺失值怎么处理的、异常值删没删，每个决策都记录在附录里
-- **报告语言跟随你的提问语言**：中文提问得到中文报告
+- **报告支持中文和英文**：中文提问得到中文报告。英文提问且数据为英文时，报告内容与界面均为英文
 
 ## 支持的行业与分析方法
 
@@ -216,7 +225,7 @@ skillhub install data-analysis-skills --namespace user_6733bad6 --dir ~/.claude/
 先确认三件事：① 装的位置是**你正在用的那个宿主**的 skills 目录（三家互不读取）；② 装的是 `data-analysis-skills` 这个目录本身，而不是外面套了一层 `skills/`；③ 装完**新开了一个会话**。WorkBuddy 可以在「技能」面板里直接看有没有。
 
 **报告打开是空白的 / 图表不显示？**
-报告的图表库通过 CDN 引入，打开时需要联网。CDN 选用的是国内可达的源。
+图表库通过 CDN 加载。主备源都失败时，图表位置会显示提示，正文与表格仍可读。检查网络后重新打开报告。
 
 **想要 PDF 或静态图片版本？**
 明确提出即可（如「给我静态图」「导出 PDF」），它会改用静态图方案；报告右上角也有「导出 PDF」按钮。
@@ -225,25 +234,29 @@ skillhub install data-analysis-skills --namespace user_6733bad6 --dir ~/.claude/
 分析在你的智能体里本地用 Python 执行，缺少 pandas 等依赖时它会自动尝试安装，安装失败也有降级方案，一般不需要你操心。
 
 **它问我行业和目标，能跳过吗？**
-完整报告前的确认是刻意设计的：数据长得像零售数据，不代表你想要零售视角的解读。花十秒选一下，报告会更对味。如果只是问单点小问题，则不会有这一步。
+明确行业、分析目标、受众、数据口径和适用的多源策略后，完整报告即可直通。只问一个明确的统计问题时会直接计算。
 
 ## 仓库结构
+
+[架构图](docs/architecture.md)串起安装、数据分析和浏览器渲染。
 
 ```
 skills/data-analysis-skills/      # 交付物本体（装到宿主里的就是这个目录）
   SKILL.md                       #   核心层：五阶段流程、门禁、统计纪律
   assets/report_template.html    #   单文件 HTML 报告模板（头部注释是数据契约）
+  scripts/render_report.py       #   将报告 JSON 写入模板
   industries/                    #   行业模版 9 个（按需加载）
   references/                    #   方法模块 6 个（按需加载）
   evals/evals.json               #   评估场景定义（T1–T14）
 examples/sample_report.html      # 示例产出：报告长什么样
 .claude-plugin/ .codex-plugin/ .agents/   # 插件市场清单（方式 B 用）
 sync-to-user.sh                  # 三宿主同步脚本（方式 C 用）
-docs/                            # 版本号规划、跨宿主验收清单
+scripts/                         # 公开冒烟检查、评估输入准备
+docs/                            # 架构、版本号规划、跨宿主验收清单
 CHANGELOG.md                     # 版本变更记录
 ```
 
-需求文档与开发工作区（测试数据、校验脚本、各轮 eval 记录）留在本地，未随仓库发布——仓库里发布的是 skill 本身与装它所需的东西。
+从仓库根目录运行 `python3 -B scripts/smoke_test.py` 检查报告生成和公开示例。[跨宿主验收清单](docs/跨宿主验收清单.md)提供合成数据、手工场景和样本路径配置。完整 eval 数据和各轮记录保存在维护工作区。
 
 ## 许可协议
 

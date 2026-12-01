@@ -55,7 +55,7 @@
 
 ## ECharts option 生成规则（Python 侧）
 
-直接构造 dict 再用 `json.dumps` 注入——**不要用 pyecharts**。约束与默认值：
+直接构造 dict，再通过下方的报告生成脚本注入。约束与默认值：
 
 1. **纯 JSON**：option 里不得包含函数。tooltip/label 的 formatter 用 ECharts 字符串模板（`'{b}: {c}'`、`'{b}<br/>{a}: {c} ({d}%)'`）
 2. **时间序列默认交互**：`"dataZoom": [{"type": "inside"}, {"type": "slider"}]`
@@ -91,8 +91,8 @@
 1. 读取 `assets/report_template.html`（数据契约见模板头部注释）
 2. 在 Python 里组装 report_data dict：六段式内容 + 每张图的 `{id, title, question, option, insight}`
 3. `insight` 字段必填：回答「这张图说明了什么、对决策意味着什么」，用该行业的叙事语言
-4. 用 `template.replace('__REPORT_DATA_JSON__', json.dumps(report_data, ensure_ascii=False))` 写出单文件 HTML
-5. 自检：占位符已被替换、`json.dumps` 成功（option 里混入 numpy 类型会失败——先转成原生 `int/float/list`；用 `default=str` 可以定位是谁）
+4. 将 dict 保存为 UTF-8 JSON，再运行 `python3 <技能目录>/scripts/render_report.py report_data.json report.html`。渲染脚本负责内嵌脚本所需的转义。中间 JSON 可放在临时目录。
+5. 自检：打开 HTML，确认核心发现、图表和附录可读。序列化失败时，先将 NumPy 值转为原生类型，并用 `None` 表达缺失值。
 
 ```python
 # numpy → 原生类型转换（json.dumps 之前必跑）

@@ -3,9 +3,8 @@
 <!--
   data-analysis-skills 报告模板
   ============================
-  使用方式（Python 端）：
-    把正文 script 中 window.__REPORT_DATA__ 赋值行右侧的数据占位符（REPORT_DATA_JSON，两侧各两条下划线，
-    全模板仅该一处字面量）replace 为 json.dumps(report_data, ensure_ascii=False) 的结果。
+  使用方式：在技能目录以 python3 scripts/render_report.py report_data.json report.html 生成报告。
+    脚本会安全序列化 JSON，再替换正文 script 中 window.__REPORT_DATA__ 右侧的唯一占位符。
   输出为单文件 HTML，依赖经 CDN 引入（固定版本），需联网打开。
 
   数据契约 report_data（叙事文本的 Markdown 支持分两级：
@@ -13,7 +12,7 @@
       —— 空行分段、`### ` 小标题、`- ` 无序列表、`1. ` 有序列表、**加粗**；
     · 其余叙事字段（headline/detail/objectives/insight/quality_summary/recommendations/notes 等）：仅 **加粗** 与换行）：
   {
-    "meta":         {"title", "subtitle", "date", "industry_label", "audience", "lang"},
+    "meta":         {"title", "subtitle", "date", "industry_label", "audience", "lang"}, // en 或 zh-CN（默认）
     "key_findings": [{"headline", "detail", "type": "positive|negative|warning|neutral"}],   // 3-5 条
     "background":   {"narrative", "objectives": ["..."]},
     "data_overview":{"narrative", "stats": [{"label","value","note"}], "quality_summary"},
@@ -37,6 +36,13 @@
         与负向语义、数据蓝 #006ba6 为第一系列色与正向语义，全无衬线、数字 tabular-nums），
         并向 ECharts 注册 economist 主题统一兜底色板与字体；option 自带配置仍优先于主题，
         option 不必指定 color（语义色除外）。
+        系列色板经色彩科学校验（色盲安全 CVD ΔE、OKLCH 亮度带/色度下限、白面对比度≥3:1；
+        校验器 workspace/validate_palette.py，源自 Claude Code dataviz skill）——
+        改任何系列色 hex 须重跑 validate_template.py（内含调色板断言），不得目测定色。
+        标记规格（mark specs，同源 dataviz）由模板兜底：2px 线宽、8px 实心点带 2px 白环、
+        柱宽上限 24px、堆叠段/饼段间 2px 白缝、面积填充 12% 洗色、>50 点折线自动隐藏点标记、
+        visualMap 未设 inRange 时兜底数据蓝单色 ramp（ECharts 默认彩虹带违反数值渐变纪律）；
+        option 无需（也不应）重复设置这些样式——option 显式设置时仍以 option 优先。
 -->
 <head>
 <meta charset="UTF-8">
@@ -44,18 +50,17 @@
 <title>数据分析报告</title>
 <!-- Tailwind Play CDN + typography 插件（均锁版，实测 2026-06-12：200/543KB；plugins 不带 @版本 会 302 至 latest，禁止）：
      typography 承载 narrative 块级排版，主视觉仍由下方自定义 CSS 独立承载 -->
-<script src="https://cdn.tailwindcss.com/3.4.16?plugins=typography@0.5.16"></script>
-<!-- ECharts 5.4.3：主源 bootcdn（国内），失败回退 unpkg（实测 2026-06 均可达）-->
-<script src="https://cdn.bootcdn.net/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
-<script>window.echarts || document.write('<script src="https://unpkg.com/echarts@5.4.3/dist/echarts.min.js"><\/script>')</script>
-<!-- Grid.js 6.2.0（>20 行表格自动交互化）：主源 bootcdn，JS 失败回退 unpkg（实测 2026-06 均可达）；
-     主题 CSS 须先于下方自定义 <style>（覆盖块同特异度后序取胜），用 link onerror 回退备源
-     （CSS 无全局变量可同步探测，不能套用 document.write 模式） -->
-<link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/gridjs/6.2.0/theme/mermaid.min.css"
-      onerror="this.onerror=null;this.href='https://unpkg.com/gridjs@6.2.0/dist/theme/mermaid.min.css'">
-<script src="https://cdn.bootcdn.net/ajax/libs/gridjs/6.2.0/gridjs.umd.js"></script>
-<script>window.gridjs || document.write('<script src="https://unpkg.com/gridjs@6.2.0/dist/gridjs.umd.js"><\/script>')</script>
-<style>
+<script async src="https://cdn.tailwindcss.com/3.4.16?plugins=typography@0.5.16"></script>
+<!-- 按需请求依赖，顺序为主源 bootcdn → 备源 unpkg。 -->
+<template id="report-dependencies">
+  <script data-library="echarts" src="https://cdn.bootcdn.net/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+  <script data-library="echarts" src="https://unpkg.com/echarts@5.4.3/dist/echarts.min.js"></script>
+  <script data-library="gridjs" src="https://cdn.bootcdn.net/ajax/libs/gridjs/6.2.0/gridjs.umd.js"></script>
+  <script data-library="gridjs" src="https://unpkg.com/gridjs@6.2.0/dist/gridjs.umd.js"></script>
+  <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/gridjs/6.2.0/theme/mermaid.min.css">
+  <link rel="stylesheet" href="https://unpkg.com/gridjs@6.2.0/dist/theme/mermaid.min.css">
+</template>
+<style id="report-styles">
   /* ============ 「红印·出版」设计系统（经济学人风：白纸面、红顶条、红/蓝双强调） ============ */
   :root {
     --ink: #121212;          /* 墨黑：标题/重数字 */
@@ -367,9 +372,9 @@
 <body>
 
 <!-- 导出 PDF 按钮（固定右上角，@media print 自动隐藏） -->
-<button class="btn-export-pdf" id="btn-export-pdf" title="打印 / 导出为 PDF 文件">
-  <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-  导出 PDF
+<button type="button" class="btn-export-pdf" id="btn-export-pdf" title="打印 / 导出为 PDF 文件">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+  <span data-en="Export PDF">导出 PDF</span>
 </button>
 
 <div class="fallback-wrap">
@@ -377,7 +382,7 @@
   <!-- 目录（桌面端旁置） -->
   <nav id="toc-nav">
     <div class="toc-inner">
-      <p class="toc-label">目录 · Contents</p>
+      <p class="toc-label" data-en="Contents">目录 · Contents</p>
       <ul id="toc-list"></ul>
     </div>
   </nav>
@@ -387,32 +392,32 @@
 
     <!-- 报头 -->
     <header class="masthead">
-      <p class="masthead-kicker">数据分析报告 · Data Analysis Report</p>
+      <p class="masthead-kicker" data-en="Data Analysis Report">数据分析报告 · Data Analysis Report</p>
       <h1 id="r-title"></h1>
       <p id="r-subtitle"></p>
-      <ul class="meta-row" aria-label="报告信息">
-        <li><span class="c-label">日期</span><span class="c-value" id="r-date"></span></li>
-        <li><span class="c-label">行业</span><span class="c-value" id="r-industry"></span></li>
-        <li><span class="c-label">面向</span><span class="c-value" id="r-audience"></span></li>
+      <ul class="meta-row" id="report-meta" aria-label="报告信息">
+        <li><span class="c-label" data-en="Date">日期</span><span class="c-value" id="r-date"></span></li>
+        <li><span class="c-label" data-en="Industry">行业</span><span class="c-value" id="r-industry"></span></li>
+        <li><span class="c-label" data-en="Audience">面向</span><span class="c-value" id="r-audience"></span></li>
       </ul>
     </header>
 
     <!-- 1 核心发现 -->
     <section id="sec-findings" class="reveal">
-      <div class="section-head"><span class="section-index">01</span><h2 class="section-title">核心发现</h2></div>
+      <div class="section-head"><span class="section-index">01</span><h2 class="section-title" data-en="Key Findings">核心发现</h2></div>
       <div id="findings-list"></div>
     </section>
 
     <!-- 2 分析背景与目标 -->
     <section id="sec-background" class="reveal">
-      <div class="section-head"><span class="section-index">02</span><h2 class="section-title">分析背景与目标</h2></div>
+      <div class="section-head"><span class="section-index">02</span><h2 class="section-title" data-en="Background and Objectives">分析背景与目标</h2></div>
       <div id="bg-narrative" class="narrative prose"></div>
       <ul id="bg-objectives" class="objectives"></ul>
     </section>
 
     <!-- 3 数据概况 -->
     <section id="sec-overview" class="reveal">
-      <div class="section-head"><span class="section-index">03</span><h2 class="section-title">数据概况</h2></div>
+      <div class="section-head"><span class="section-index">03</span><h2 class="section-title" data-en="Data Overview">数据概况</h2></div>
       <div id="ov-narrative" class="narrative prose"></div>
       <div id="ov-stats"></div>
       <p id="ov-quality" class="quality-note"></p>
@@ -423,7 +428,7 @@
 
     <!-- 5 结论与建议 -->
     <section id="sec-conclusions" class="reveal">
-      <div class="section-head"><span class="section-index" id="cc-no">05</span><h2 class="section-title">结论与建议</h2></div>
+      <div class="section-head"><span class="section-index" id="cc-no">05</span><h2 class="section-title" data-en="Conclusions and Recommendations">结论与建议</h2></div>
       <div id="cc-narrative" class="narrative prose"></div>
       <div id="cc-recommendations"></div>
     </section>
@@ -431,51 +436,74 @@
     <!-- 6 附录：数据处理说明（默认折叠） -->
     <section id="sec-appendix" class="reveal">
       <details>
-        <summary>附录：数据处理说明</summary>
+        <summary data-en="Appendix: Data Processing">附录：数据处理说明</summary>
         <div>
-          <h3 class="ap-subhead">清洗与转换决策记录</h3>
+          <h3 class="ap-subhead" data-en="Cleaning and Transformation Decisions">清洗与转换决策记录</h3>
           <ol id="ap-processing" class="ap-list"></ol>
-          <h3 id="ap-methods-title" class="ap-subhead" style="display:none">方法与假设说明</h3>
+          <h3 id="ap-methods-title" class="ap-subhead" data-en="Methods and Assumptions" style="display:none">方法与假设说明</h3>
           <ol id="ap-methods" class="ap-list"></ol>
         </div>
       </details>
-      <p class="colophon">本报告由 data-analysis-skills 生成 · 图表基于 Apache ECharts · 需联网打开以加载图表组件</p>
+      <p class="colophon" data-en="Generated by data-analysis-skills · Charts by Apache ECharts · Internet access required for charts">本报告由 data-analysis-skills 生成 · 图表基于 Apache ECharts · 需联网打开以加载图表组件</p>
     </section>
 
   </main>
 </div>
 
-<script>
-window.__REPORT_DATA__ = {"meta": {"title": "SaaS 经营全景分析", "subtitle": "2023年6月至2026年5月，36个月维度的增长引擎、留存健康度、转化漏斗与收入质量全面复盘", "date": "2026-06-10", "industry_label": "SaaS / 订阅业务", "audience": "管理层", "lang": "zh-CN"}, "key_findings": [{"headline": "MRR 累计增长 **14225%**，但近 6 个月增速从 10% 放缓至 **6%**", "detail": "总 MRR 从 26 千元增长至 3681 千元（ARR 442 百万元）。绝对增长仍在继续，但环比增速下降近 4 个百分点，增长引擎正在减速。", "type": "warning"}, {"headline": "NDR 近 6 个月均值跌至 **99.2%**，已跌破 100% 负流失线", "detail": "36 个月中有 19 个月 NDR 低于 100%。前期业务享受负净流失（扩展 > 流失），但近 6 个月均值仅 99.2%（前 6 个月 100.8%），存量客户收入已出现净收缩。这是最需要关注的信号。", "type": "negative"}, {"headline": "流失率近 6 个月均值 **2.5%**，较前 6 个月 **1.6%** 上升 60%", "detail": "流失率从 2025 年下半年开始系统性抬升，从 ~1.5% 区间升至 ~2.5%–3.4% 区间。绝对流失金额随规模扩大而增长，但流失率的上升说明问题不仅是基数效应——客户留存正在恶化。", "type": "negative"}, {"headline": "Quick Ratio 从前期均值 **7.3** 骤降至近 6 个月 **3.8**，逼近 2.0 承压线", "detail": "Quick Ratio 最近 3 个月分别为 3.5、2.6、2.5，下降趋势陡峭。若按当前趋势外推，2–3 个月内可能触及 2.0 承压线。增长效率正在快速恶化。", "type": "negative"}, {"headline": "扩展收入占比达 **19%**，但扩展速度不足以对冲加速流失", "detail": "累计扩展 MRR 占总流入的 19%，说明产品对存量客户有持续价值渗透能力。但近期流失加速已超过扩展能力，导致 NDR 跌破 100%。扩展收入的增长需要提速，或流失需要被遏制。", "type": "warning"}], "background": {"narrative": "本报告基于 2023 年 6 月至 2026 年 5 月共 36 个月的 SaaS 经营月度数据，覆盖 MRR 流量分量（新增、扩展、流失）、活跃用户、试用与付费转化等核心指标。分析目标是全面诊断增长引擎健康度、留存与流失趋势、转化漏斗效率及收入质量，为管理层提供决策依据。\n\n**报告核心结论**：业务在经历前期高速增长后，近 6 个月出现明显的健康度恶化信号——NDR 跌破 100%、流失率系统性抬升、Quick Ratio 快速下降。增长仍在继续，但增长质量正在下降。", "objectives": ["拆解 MRR 增长引擎：增长由新客还是存量扩展驱动？增速是否在放缓？", "评估留存与流失健康度：NDR 是否维持负流失？流失率趋势如何？", "诊断试用转化漏斗：转化率水平与稳定性如何？", "衡量收入质量与效率：Quick Ratio 是否在安全区间？ARPA 趋势如何？"]}, "data_overview": {"narrative": "数据集包含 36 条月度记录、7 个原始字段，时间跨度  至 。所有字段无缺失值，数据质量良好。基于原始字段衍生出 Net New MRR、MRR 流失率、NDR、Quick Ratio、试用转化率、ARPA 等 SaaS 核心指标。", "stats": [{"label": "数据月份", "value": "36 个月", "note": "2023-06 至 2026-05"}, {"label": "最新 MRR", "value": "3681 千元", "note": "≈ 368 万元"}, {"label": "最新活跃用户", "value": "26,816", "note": "36 个月增长 777%"}, {"label": "字段完整度", "value": "100%", "note": "7 个原始字段无缺失"}], "quality_summary": "所有字段无缺失、无重复。日期字段为月度等间隔序列，无缺口。数值字段量级合理，无异常离群值。**数据质量满足全面分析要求。**"}, "sections": [{"id": "sec-growth", "title": "增长引擎分解", "narrative": "MRR 增长由三个分量构成：**新增**（新客签约）、**扩展**（增购/升级）和**流失**（降级/退订）。36 个月累计新增 3741 千元、扩展 899 千元、流失 958 千元。\n\n从趋势看，新增 MRR 从早期月均 ~30 千元提升至近期 ~150 千元，扩展 MRR 同步从 ~7 千元提升至 ~35 千元。但流失金额也在加速增长——从月均 ~7 千元升至 ~25 千元。**流失增速正在追赶甚至超过新增和扩展的增速**，这是近期 Quick Ratio 下降和 NDR 跌破 100% 的直接原因。\n\nMRR 环比增速从前 6 个月的 10% 降至近 6 个月的 6%，增长引擎正在减速。", "charts": [{"id": "chart_mrr_waterfall", "title": "MRR 流量分量与总 MRR 趋势", "question": "每月新增、扩展、流失各贡献多少？总 MRR 如何演变？", "option": {"tooltip": {"trigger": "axis", "axisPointer": {"type": "cross"}}, "legend": {"data": ["新增 MRR", "扩展 MRR", "流失 MRR", "总 MRR"], "top": 6}, "grid": {"left": 60, "right": 60, "top": 55, "bottom": 65}, "xAxis": {"type": "category", "data": ["2023-06", "2023-07", "2023-08", "2023-09", "2023-10", "2023-11", "2023-12", "2024-01", "2024-02", "2024-03", "2024-04", "2024-05", "2024-06", "2024-07", "2024-08", "2024-09", "2024-10", "2024-11", "2024-12", "2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05"], "axisLabel": {"rotate": 45, "fontSize": 10}}, "yAxis": [{"type": "value", "name": "MRR 流量（千元）", "nameTextStyle": {"fontSize": 11}}, {"type": "value", "name": "总 MRR（千元）", "nameTextStyle": {"fontSize": 11}, "splitLine": {"show": false}}], "dataZoom": [{"type": "inside"}, {"type": "slider", "height": 18, "bottom": 8}], "toolbox": {"feature": {"saveAsImage": {}, "dataView": {"readOnly": true}}}, "series": [{"name": "新增 MRR", "type": "bar", "stack": "flow", "data": [24.4, 27.4, 20.3, 29.0, 32.3, 31.0, 30.6, 39.8, 36.4, 42.6, 46.5, 52.5, 52.5, 56.7, 63.7, 71.5, 80.9, 75.4, 87.3, 90.0, 103.7, 105.9, 115.4, 125.1, 136.7, 148.9, 161.2, 172.5, 182.4, 203.4, 205.1, 212.9, 211.4, 213.0, 222.1, 230.5], "emphasis": {"focus": "series"}}, {"name": "扩展 MRR", "type": "bar", "stack": "flow", "data": [7.7, 7.4, 3.3, 6.9, 6.9, 8.6, 8.4, 6.1, 9.9, 12.7, 14.1, 8.5, 11.1, 13.3, 11.8, 16.7, 13.3, 13.0, 24.8, 18.2, 30.3, 16.9, 30.3, 28.6, 42.3, 45.7, 36.3, 47.4, 35.7, 54.1, 34.1, 50.4, 39.4, 69.6, 53.1, 61.8], "emphasis": {"focus": "series"}}, {"name": "流失 MRR", "type": "bar", "stack": "flow_neg", "data": [-6.4, -6.4, -6.0, -9.1, -6.4, -7.1, -9.1, -6.4, -11.0, -10.7, -11.7, -11.9, -11.3, -10.3, -12.8, -11.9, -15.9, -17.7, -20.5, -18.9, -21.8, -19.5, -20.2, -24.9, -23.5, -27.8, -24.1, -26.7, -36.0, -40.1, -39.8, -60.6, -65.2, -81.9, -106.5, -118.1], "itemStyle": {"color": "#c94a4a"}, "emphasis": {"focus": "series"}}, {"name": "总 MRR", "type": "line", "yAxisIndex": 1, "data": [25.7, 54.1, 71.7, 98.5, 131.3, 163.8, 193.7, 233.2, 268.5, 313.1, 362.0, 411.1, 463.4, 523.1, 585.8, 662.1, 740.4, 811.1, 902.7, 992.0, 1104.2, 1207.5, 1333.0, 1461.8, 1617.3, 1784.1, 1957.5, 2150.7, 2332.8, 2550.2, 2749.6, 2952.3, 3137.9, 3338.6, 3507.3, 3681.5], "smooth": true, "lineStyle": {"width": 3}, "symbol": "circle", "symbolSize": 5}]}, "insight": "总 MRR 呈持续上升趋势（26 → 3681 千元），但需注意红色流失柱在近期明显增高。新增和扩展虽然在增长，但流失增速更快，导致净新增 MRR 的增速放缓。", "height": 420}, {"id": "chart_growth_rate", "title": "MRR 与用户环比增速", "question": "增长速度是在加快还是放缓？用户增长与收入增长是否同步？", "option": {"tooltip": {"trigger": "axis"}, "legend": {"data": ["MRR 环比增速", "用户环比增速"], "top": 6}, "grid": {"left": 55, "right": 55, "top": 50, "bottom": 65}, "xAxis": {"type": "category", "data": ["2023-06", "2023-07", "2023-08", "2023-09", "2023-10", "2023-11", "2023-12", "2024-01", "2024-02", "2024-03", "2024-04", "2024-05", "2024-06", "2024-07", "2024-08", "2024-09", "2024-10", "2024-11", "2024-12", "2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05"], "axisLabel": {"rotate": 45, "fontSize": 10}}, "yAxis": {"type": "value", "name": "环比增速（%）", "axisLabel": {"formatter": "{value}%"}}, "dataZoom": [{"type": "inside"}, {"type": "slider", "height": 18, "bottom": 8}], "toolbox": {"feature": {"saveAsImage": {}, "dataView": {"readOnly": true}}}, "series": [{"name": "MRR 环比增速", "type": "line", "data": [NaN, 110.51, 32.53, 37.38, 33.3, 24.75, 18.25, 20.39, 15.14, 16.61, 15.62, 13.56, 12.72, 12.88, 11.99, 13.02, 11.83, 9.55, 11.29, 9.89, 11.31, 9.36, 10.39, 9.66, 10.64, 10.31, 9.72, 9.87, 8.47, 9.32, 7.82, 7.37, 6.29, 6.4, 5.05, 4.97], "smooth": true, "areaStyle": {"opacity": 0.12}, "lineStyle": {"width": 2.5}, "symbol": "circle", "symbolSize": 4}, {"name": "用户环比增速", "type": "line", "data": [NaN, 3.66, 1.83, 20.91, 3.2, -8.29, 18.44, -0.89, -3.64, 17.52, -2.67, 7.95, 16.65, -3.06, 20.4, 1.95, 10.63, 1.77, 11.93, -3.62, 11.08, 5.93, 15.05, -7.73, 16.53, 10.88, -0.61, 18.18, -2.75, 3.02, 16.36, 3.32, -2.47, 7.24, 8.77, 18.68], "smooth": true, "lineStyle": {"width": 2, "type": "dashed"}, "symbol": "diamond", "symbolSize": 4}]}, "insight": "MRR 环比增速呈现明显的减速趋势。前 6 个月均值 10%，近 6 个月降至 6%。用户增速与 MRR 增速大体同步，说明 ARPA 相对稳定，收入增长主要由用户规模驱动。", "height": 380}, {"id": "chart_revenue_composition", "title": "累计 MRR 流量构成", "question": "36 个月累计来看，新增 vs 扩展 vs 流失各占多少？", "option": {"tooltip": {"trigger": "item", "formatter": "{b}: {c} 千元 ({d}%)"}, "legend": {"orient": "vertical", "right": 20, "top": "center"}, "toolbox": {"feature": {"saveAsImage": {}, "dataView": {"readOnly": true}}}, "series": [{"type": "pie", "radius": ["40%", "70%"], "center": ["40%", "50%"], "avoidLabelOverlap": true, "itemStyle": {"borderRadius": 4, "borderColor": "#fffdf8", "borderWidth": 2}, "label": {"formatter": "{b}\n{d}%", "fontSize": 12}, "data": [{"value": 3741.0, "name": "新增 MRR"}, {"value": 898.7, "name": "扩展 MRR"}, {"value": 958.2, "name": "流失 MRR", "itemStyle": {"color": "#c94a4a"}}]}]}, "insight": "扩展收入占新增+扩展总额的 19%，反映存量客户的价值挖掘能力。流失占总流入的 21%。从累计看侵蚀效应有限，但近期流失占比正在上升。", "height": 360}]}, {"id": "sec-retention", "title": "留存与流失分析", "narrative": "**这是本报告最关键的分析章节。**\n\nMRR 流失率近 6 个月均值 2.5%，较前 6 个月的 1.6% 上升了约 60%。流失率从 2025 年下半年开始系统性抬升，从 ~1.5% 区间升至 ~2.5%–3.4% 区间。\n\nNDR（净收入留存率）近 6 个月均值 99.2%，已跌破 100%。36 个月中有 19 个月 NDR 低于 100%，且集中在近期。这意味着存量客户收入已出现**净收缩**——扩展收入已不足以弥补流失。\n\nQuick Ratio 从前期均值 7.3 骤降至近 6 个月 3.8，最近 3 个月分别为 3.5、2.6、2.5，下降趋势陡峭。若按当前趋势，2–3 个月内可能触及 2.0 承压线。", "charts": [{"id": "chart_churn_ndr", "title": "MRR 流失率与净收入留存率 (NDR)", "question": "流失是否在恶化？存量客户收入是否还在净增长？", "option": {"tooltip": {"trigger": "axis", "axisPointer": {"type": "cross"}}, "legend": {"data": ["MRR 流失率", "净收入留存率 (NDR)"], "top": 6}, "grid": {"left": 55, "right": 60, "top": 50, "bottom": 65}, "xAxis": {"type": "category", "data": ["2023-06", "2023-07", "2023-08", "2023-09", "2023-10", "2023-11", "2023-12", "2024-01", "2024-02", "2024-03", "2024-04", "2024-05", "2024-06", "2024-07", "2024-08", "2024-09", "2024-10", "2024-11", "2024-12", "2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05"], "axisLabel": {"rotate": 45, "fontSize": 10}}, "yAxis": [{"type": "value", "name": "流失率（%）", "axisLabel": {"formatter": "{value}%"}}, {"type": "value", "name": "NDR（%）", "axisLabel": {"formatter": "{value}%"}, "splitLine": {"show": false}}], "dataZoom": [{"type": "inside"}, {"type": "slider", "height": 18, "bottom": 8}], "toolbox": {"feature": {"saveAsImage": {}, "dataView": {"readOnly": true}}}, "series": [{"name": "MRR 流失率", "type": "line", "data": [Infinity, 24.9, 11.09, 12.69, 6.5, 5.41, 5.56, 3.3, 4.72, 3.99, 3.74, 3.29, 2.75, 2.22, 2.45, 2.03, 2.4, 2.39, 2.53, 2.09, 2.2, 1.77, 1.67, 1.87, 1.61, 1.72, 1.35, 1.36, 1.67, 1.72, 1.56, 2.2, 2.21, 2.61, 3.19, 3.37], "smooth": true, "lineStyle": {"width": 2.5, "color": "#c94a4a"}, "itemStyle": {"color": "#c94a4a"}, "areaStyle": {"opacity": 0.08, "color": "#c94a4a"}, "symbol": "circle", "symbolSize": 4}, {"name": "净收入留存率 (NDR)", "type": "line", "yAxisIndex": 1, "data": [Infinity, 103.89, 95.01, 96.93, 100.51, 101.14, 99.57, 99.85, 99.53, 100.74, 100.77, 99.06, 99.95, 100.65, 99.81, 100.82, 99.61, 99.37, 100.53, 99.92, 100.86, 99.76, 100.84, 100.28, 101.29, 101.11, 100.68, 101.06, 99.99, 100.6, 99.78, 99.63, 99.13, 99.61, 98.4, 98.39], "smooth": true, "lineStyle": {"width": 2.5}, "symbol": "circle", "symbolSize": 4, "markLine": {"silent": true, "data": [{"yAxis": 100, "name": "NDR=100%", "lineStyle": {"type": "dashed", "color": "#9d9182"}}]}}]}, "insight": "红色流失率曲线在 2025 年下半年明显抬升，NDR 曲线同步下行并跌破 100% 虚线。这是业务健康度恶化的核心信号：存量客户收入已从净增长转为净收缩。", "height": 400}, {"id": "chart_quick_ratio", "title": "Quick Ratio 趋势", "question": "增长效率是否健康？每流失 1 元能补回多少？", "option": {"tooltip": {"trigger": "axis", "formatter": "{b}<br/>{a}: {c}"}, "legend": {"data": ["Quick Ratio"], "top": 6}, "grid": {"left": 55, "right": 30, "top": 50, "bottom": 65}, "xAxis": {"type": "category", "data": ["2023-06", "2023-07", "2023-08", "2023-09", "2023-10", "2023-11", "2023-12", "2024-01", "2024-02", "2024-03", "2024-04", "2024-05", "2024-06", "2024-07", "2024-08", "2024-09", "2024-10", "2024-11", "2024-12", "2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05"], "axisLabel": {"rotate": 45, "fontSize": 10}}, "yAxis": {"type": "value", "name": "Quick Ratio"}, "dataZoom": [{"type": "inside"}, {"type": "slider", "height": 18, "bottom": 8}], "toolbox": {"feature": {"saveAsImage": {}, "dataView": {"readOnly": true}}}, "series": [{"name": "Quick Ratio", "type": "line", "data": [5.02, 5.44, 3.93, 3.95, 6.12, 5.58, 4.29, 7.17, 4.21, 5.17, 5.18, 5.13, 5.63, 6.8, 5.9, 7.41, 5.92, 4.99, 5.47, 5.72, 6.15, 6.3, 7.21, 6.17, 7.62, 7.0, 8.2, 8.24, 6.06, 6.42, 6.01, 4.34, 3.85, 3.45, 2.58, 2.48], "smooth": true, "lineStyle": {"width": 2.5}, "symbol": "circle", "symbolSize": 4, "areaStyle": {"opacity": 0.1}, "markLine": {"silent": true, "data": [{"yAxis": 2, "name": "承压线", "lineStyle": {"type": "dashed", "color": "#c94a4a"}}, {"yAxis": 4, "name": "健康线", "lineStyle": {"type": "dashed", "color": "#4a6741"}}]}}]}, "insight": "Quick Ratio 从早期高位持续下降，近 3 个月加速下滑至 2.5–3.5 区间。虽然仍高于 2.0 承压线，但下降斜率陡峭。若流失继续加速而新增/扩展未能提速，该指标将进一步恶化。", "height": 380}]}, {"id": "sec-funnel", "title": "试用转化漏斗", "narrative": "试用 → 付费是 SaaS 获客漏斗的关键环节。36 个月累计 17,651 次试用，3,257 次付费转化，整体转化率 18.5%。\n\n转化率月度波动较大：最高达 22.9%，最低仅 13.0%。高波动通常意味着试用来源质量不稳定、onboarding 流程标准化不足、或销售跟进节奏不一致。值得注意的是，部分月份试用量大但转化率反而低，提示试用来源质量参差不齐。", "charts": [{"id": "chart_trial_funnel", "title": "试用量、转化量与转化率", "question": "试用转化效率如何？转化率是否稳定？", "option": {"tooltip": {"trigger": "axis", "axisPointer": {"type": "cross"}}, "legend": {"data": ["新试用数", "转化付费数", "转化率"], "top": 6}, "grid": {"left": 55, "right": 60, "top": 50, "bottom": 65}, "xAxis": {"type": "category", "data": ["2023-06", "2023-07", "2023-08", "2023-09", "2023-10", "2023-11", "2023-12", "2024-01", "2024-02", "2024-03", "2024-04", "2024-05", "2024-06", "2024-07", "2024-08", "2024-09", "2024-10", "2024-11", "2024-12", "2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05"], "axisLabel": {"rotate": 45, "fontSize": 10}}, "yAxis": [{"type": "value", "name": "人数"}, {"type": "value", "name": "转化率（%）", "axisLabel": {"formatter": "{value}%"}, "splitLine": {"show": false}}], "dataZoom": [{"type": "inside"}, {"type": "slider", "height": 18, "bottom": 8}], "toolbox": {"feature": {"saveAsImage": {}, "dataView": {"readOnly": true}}}, "series": [{"name": "新试用数", "type": "bar", "data": [284, 205, 567, 287, 427, 228, 245, 314, 454, 466, 615, 312, 583, 256, 392, 348, 333, 549, 699, 602, 694, 584, 350, 489, 712, 369, 401, 741, 402, 813, 731, 697, 647, 454, 608, 793], "barGap": "10%", "emphasis": {"focus": "series"}}, {"name": "转化付费数", "type": "bar", "data": [37, 40, 121, 50, 82, 37, 37, 66, 86, 90, 138, 46, 95, 47, 63, 70, 58, 82, 127, 111, 144, 112, 67, 92, 124, 58, 75, 125, 92, 179, 145, 133, 114, 64, 105, 145], "emphasis": {"focus": "series"}}, {"name": "转化率", "type": "line", "yAxisIndex": 1, "data": [13.03, 19.51, 21.34, 17.42, 19.2, 16.23, 15.1, 21.02, 18.94, 19.31, 22.44, 14.74, 16.3, 18.36, 16.07, 20.11, 17.42, 14.94, 18.17, 18.44, 20.75, 19.18, 19.14, 18.81, 17.42, 15.72, 18.7, 16.87, 22.89, 22.02, 19.84, 19.08, 17.62, 14.1, 17.27, 18.28], "smooth": true, "lineStyle": {"width": 2.5}, "symbol": "circle", "symbolSize": 5}]}, "insight": "试用量与转化量大体正相关，但转化率波动显著（13.0%–22.9%）。部分月份试用量大但转化率反而低，提示试用来源质量可能参差不齐。建议按渠道拆分转化率，识别高质量来源并优化低质量渠道投放。", "height": 400}]}, {"id": "sec-quality", "title": "收入质量与用户价值", "narrative": "ARPA（每用户平均收入）反映用户价值密度。当前 ARPA 约 0.137 千元/用户，36 个月来基本稳定。ARPA 稳定意味着收入增长主要由用户规模扩张驱动，而非提价或向上销售。\n\n活跃用户从 3,058 增长至 26,816，累计增幅 777%。用户增长与 MRR 增长高度同步，业务模型呈现典型的「规模驱动」特征。\n\n**关键问题**：在流失加速的背景下，单纯依赖用户规模增长的模式面临挑战——如果留存不住，获客投入的回报周期会缩短，LTV/CAC 会下降。", "charts": [{"id": "chart_users_arpa", "title": "活跃用户与 ARPA 趋势", "question": "用户价值密度是否在提升？增长靠量还是靠价？", "option": {"tooltip": {"trigger": "axis", "axisPointer": {"type": "cross"}}, "legend": {"data": ["活跃用户", "ARPA（千元/用户）"], "top": 6}, "grid": {"left": 60, "right": 65, "top": 50, "bottom": 65}, "xAxis": {"type": "category", "data": ["2023-06", "2023-07", "2023-08", "2023-09", "2023-10", "2023-11", "2023-12", "2024-01", "2024-02", "2024-03", "2024-04", "2024-05", "2024-06", "2024-07", "2024-08", "2024-09", "2024-10", "2024-11", "2024-12", "2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05"], "axisLabel": {"rotate": 45, "fontSize": 10}}, "yAxis": [{"type": "value", "name": "活跃用户数"}, {"type": "value", "name": "ARPA（千元）", "splitLine": {"show": false}}], "dataZoom": [{"type": "inside"}, {"type": "slider", "height": 18, "bottom": 8}], "toolbox": {"feature": {"saveAsImage": {}, "dataView": {"readOnly": true}}}, "series": [{"name": "活跃用户", "type": "bar", "data": [3058, 3170, 3228, 3903, 4028, 3694, 4375, 4336, 4178, 4910, 4779, 5159, 6018, 5834, 7024, 7161, 7922, 8062, 9024, 8697, 9661, 10234, 11774, 10864, 12660, 14038, 13953, 16490, 16037, 16521, 19224, 19863, 19372, 20774, 22596, 26816], "emphasis": {"focus": "series"}, "itemStyle": {"opacity": 0.6}}, {"name": "ARPA（千元/用户）", "type": "line", "yAxisIndex": 1, "data": [0.0084, 0.0171, 0.0222, 0.0252, 0.0326, 0.0443, 0.0443, 0.0538, 0.0643, 0.0638, 0.0757, 0.0797, 0.077, 0.0897, 0.0834, 0.0925, 0.0935, 0.1006, 0.1, 0.1141, 0.1143, 0.118, 0.1132, 0.1346, 0.1277, 0.1271, 0.1403, 0.1304, 0.1455, 0.1544, 0.143, 0.1486, 0.162, 0.1607, 0.1552, 0.1373], "smooth": true, "lineStyle": {"width": 2.5}, "symbol": "circle", "symbolSize": 4}]}, "insight": "活跃用户持续增长，ARPA 基本稳定。收入增长主要靠用户规模扩张驱动。在流失加速的背景下，提升 ARPA（通过功能分层定价、高级版本推广等）成为维持增长质量的关键杠杆——每个留下来的客户需要贡献更多收入。", "height": 400}], "tables": [{"title": "核心 KPI 对比：近 6 个月 vs 前 6 个月", "columns": ["指标", "前 6 个月", "近 6 个月", "变化", "判断"], "rows": [["总 MRR 均值（千元）", "2065", "3228", "+56%", "↑ 仍在增长"], ["MRR 环比增速", "9.7%", "6.3%", "-3.4%", "↓ 明显放缓"], ["MRR 流失率", "1.6%", "2.5%", "+1.0%", "↑ 显著恶化"], ["NDR", "100.8%", "99.2%", "-1.6pp", "↓ 跌破 100%"], ["Quick Ratio", "7.3", "3.8", "-3.5", "↓ 快速下降"], ["试用转化率", "18.9%", "17.7%", "-1.2pp", "→ 波动较大"], ["ARPA（千元）", "0.1376", "0.1511", "+9.9%", "→ 基本稳定"]]}]}], "conclusions": {"narrative": "这份数据呈现一个**「增长未停、但质量在恶化」**的故事。总 MRR 仍在上升，用户规模仍在扩大，但近 6 个月几乎所有健康度指标都在亮红灯：\n\n- 流失率上升 60%（1.6% → 2.5%）\n- NDR 跌破 100%（100.8% → 99.2%），存量收入净收缩\n- Quick Ratio 从 7.3 骤降至 3.8，逼近承压线\n- MRR 环比增速从 10% 降至 6%\n\n如果不采取干预措施，按当前趋势外推，Quick Ratio 可能在 2–3 个月内触及 2.0 承压线，届时增长将变得非常低效。**流失问题是当前最紧迫的议题**——它同时拖累了 NDR、Quick Ratio 和增速。", "recommendations": [{"title": "紧急：启动流失根因分析，按客户分层定位流失来源", "detail": "流失率从 1.6% 升至 2.5%，是 NDR 跌破 100% 和 Quick Ratio 下降的直接原因。建议立即：(1) 按客户规模、行业、使用频率、合同期限分层拆解流失来源；(2) 对近 3 个月流失客户做回访，识别流失原因（产品满意度/价格/竞争/需求变化）；(3) 建立流失预警模型，在客户活跃度下降时主动触达。", "priority": "高"}, {"title": "建立 NDR 与 Quick Ratio 的月度监控与预警机制", "detail": "建议将 NDR 和 Quick Ratio 纳入月度经营会议的核心看板。设定预警阈值：NDR < 100% 或 Quick Ratio < 3 时触发专项分析。当前两个指标均已触发预警，需要持续跟踪直到趋势逆转。", "priority": "高"}, {"title": "加速扩展收入：推动存量客户向上销售", "detail": "扩展收入占流入的 19%，说明产品有向上销售能力，但近期扩展速度不足以对冲流失。建议：(1) 识别高活跃但未升级的客户群体，定向推送高级功能；(2) 引入使用量阶梯定价，让高用量客户自然贡献更多收入；(3) 建立客户成功团队，主动推动关键客户的扩展。", "priority": "高"}, {"title": "标准化试用转化流程，提升获客效率", "detail": "转化率在 13.0%–22.9% 之间波动。在流失加速的背景下，每个新客的价值更加重要。建议：(1) 按渠道追踪试用来源质量与后续留存；(2) 建立标准化 onboarding 流程；(3) 设定转化率基线并纳入运营看板。", "priority": "中"}, {"title": "探索 ARPA 提升路径，降低对规模扩张的单一依赖", "detail": "ARPA 36 个月基本未变，收入增长完全依赖用户规模。在流失加速的环境下，单纯追求用户增长的 ROI 会下降。建议引入功能分层定价（如 Advanced/Enterprise 版本），提升每用户收入，让增长更可持续。", "priority": "中"}]}, "appendix": {"processing_notes": ["原始数据 36 行 × 7 列，无缺失值、无重复行，日期字段为月度等间隔序列", "总 MRR 通过逐月累加 Net New MRR（新增 + 扩展 − 流失）计算得出；首月期初 MRR 假设为 0", "MRR 流失率 = 当月流失 MRR / 月初 MRR；首月因无前期数据，以期初 MRR = 首月总 MRR − 首月净新增作为分母", "NDR = (月初 MRR + 扩展 MRR − 流失 MRR) / 月初 MRR；>100% 表示负净流失", "Quick Ratio = (新增 MRR + 扩展 MRR) / 流失 MRR；数据中无「收缩 MRR」字段，收缩部分为 0", "ARPA = 总 MRR / 活跃用户数；活跃用户数作为账户数代理指标，可能与实际付费账户数存在偏差", "环比增速 = (当月总 MRR − 上月总 MRR) / 上月总 MRR；首月无环比数据", "所有金额单位为「千元」，报告中保留原始单位未做换算"], "methods_notes": ["本报告以描述性分析为主，未做统计检验或预测建模。36 个月数据点满足趋势描述需求，但如需预测建议补充至 48+ 个月", "未引入外部行业基准数据（用户未提供且未授权联网检索），所有判断基于数据内部趋势对比", "Quick Ratio 趋势外推仅为方向性参考，不构成精确预测", "试用转化率未区分转化窗口期（如 14 天/30 天），如实际存在窗口期差异，月度波动可能部分源于统计口径变化"]}};
+<script type="module">
+try {
+window.__REPORT_DATA__ = {"meta": {"title": "SaaS 经营全景分析", "subtitle": "2023年6月至2026年5月，36个月维度的增长引擎、留存健康度、转化漏斗与收入质量全面复盘", "date": "2026-06-10", "industry_label": "SaaS / 订阅业务", "audience": "管理层", "lang": "zh-CN"}, "key_findings": [{"headline": "MRR 累计增长 **14225%**，但近 6 个月增速从 10% 放缓至 **6%**", "detail": "总 MRR 从 26 千元增长至 3681 千元（ARR 442 百万元）。绝对增长仍在继续，但环比增速下降近 4 个百分点，增长引擎正在减速。", "type": "warning"}, {"headline": "NDR 近 6 个月均值跌至 **99.2%**，已跌破 100% 负流失线", "detail": "36 个月中有 19 个月 NDR 低于 100%。前期业务享受负净流失（扩展 > 流失），但近 6 个月均值仅 99.2%（前 6 个月 100.8%），存量客户收入已出现净收缩。这是最需要关注的信号。", "type": "negative"}, {"headline": "流失率近 6 个月均值 **2.5%**，较前 6 个月 **1.6%** 上升 60%", "detail": "流失率从 2025 年下半年开始系统性抬升，从 ~1.5% 区间升至 ~2.5%–3.4% 区间。绝对流失金额随规模扩大而增长，但流失率的上升说明问题不仅是基数效应——客户留存正在恶化。", "type": "negative"}, {"headline": "Quick Ratio 从前期均值 **7.3** 骤降至近 6 个月 **3.8**，逼近 2.0 承压线", "detail": "Quick Ratio 最近 3 个月分别为 3.5、2.6、2.5，下降趋势陡峭。若按当前趋势外推，2–3 个月内可能触及 2.0 承压线。增长效率正在快速恶化。", "type": "negative"}, {"headline": "扩展收入占比达 **19%**，但扩展速度不足以对冲加速流失", "detail": "累计扩展 MRR 占总流入的 19%，说明产品对存量客户有持续价值渗透能力。但近期流失加速已超过扩展能力，导致 NDR 跌破 100%。扩展收入的增长需要提速，或流失需要被遏制。", "type": "warning"}], "background": {"narrative": "本报告基于 2023 年 6 月至 2026 年 5 月共 36 个月的 SaaS 经营月度数据，覆盖 MRR 流量分量（新增、扩展、流失）、活跃用户、试用与付费转化等核心指标。分析目标是全面诊断增长引擎健康度、留存与流失趋势、转化漏斗效率及收入质量，为管理层提供决策依据。\n\n**报告核心结论**：业务在经历前期高速增长后，近 6 个月出现明显的健康度恶化信号——NDR 跌破 100%、流失率系统性抬升、Quick Ratio 快速下降。增长仍在继续，但增长质量正在下降。", "objectives": ["拆解 MRR 增长引擎：增长由新客还是存量扩展驱动？增速是否在放缓？", "评估留存与流失健康度：NDR 是否维持负流失？流失率趋势如何？", "诊断试用转化漏斗：转化率水平与稳定性如何？", "衡量收入质量与效率：Quick Ratio 是否在安全区间？ARPA 趋势如何？"]}, "data_overview": {"narrative": "数据集包含 36 条月度记录、7 个原始字段，时间跨度  至 。所有字段无缺失值，数据质量良好。基于原始字段衍生出 Net New MRR、MRR 流失率、NDR、Quick Ratio、试用转化率、ARPA 等 SaaS 核心指标。", "stats": [{"label": "数据月份", "value": "36 个月", "note": "2023-06 至 2026-05"}, {"label": "最新 MRR", "value": "3681 千元", "note": "≈ 368 万元"}, {"label": "最新活跃用户", "value": "26,816", "note": "36 个月增长 777%"}, {"label": "字段完整度", "value": "100%", "note": "7 个原始字段无缺失"}], "quality_summary": "所有字段无缺失、无重复。日期字段为月度等间隔序列，无缺口。数值字段量级合理，无异常离群值。**数据质量满足全面分析要求。**"}, "sections": [{"id": "sec-growth", "title": "增长引擎分解", "narrative": "MRR 增长由三个分量构成：**新增**（新客签约）、**扩展**（增购/升级）和**流失**（降级/退订）。36 个月累计新增 3741 千元、扩展 899 千元、流失 958 千元。\n\n从趋势看，新增 MRR 从早期月均 ~30 千元提升至近期 ~150 千元，扩展 MRR 同步从 ~7 千元提升至 ~35 千元。但流失金额也在加速增长——从月均 ~7 千元升至 ~25 千元。**流失增速正在追赶甚至超过新增和扩展的增速**，这是近期 Quick Ratio 下降和 NDR 跌破 100% 的直接原因。\n\nMRR 环比增速从前 6 个月的 10% 降至近 6 个月的 6%，增长引擎正在减速。", "charts": [{"id": "chart_mrr_waterfall", "title": "MRR 流量分量与总 MRR 趋势", "question": "每月新增、扩展、流失各贡献多少？总 MRR 如何演变？", "option": {"tooltip": {"trigger": "axis", "axisPointer": {"type": "cross"}}, "legend": {"data": ["新增 MRR", "扩展 MRR", "流失 MRR", "总 MRR"], "top": 6}, "grid": {"left": 60, "right": 60, "top": 55, "bottom": 65}, "xAxis": {"type": "category", "data": ["2023-06", "2023-07", "2023-08", "2023-09", "2023-10", "2023-11", "2023-12", "2024-01", "2024-02", "2024-03", "2024-04", "2024-05", "2024-06", "2024-07", "2024-08", "2024-09", "2024-10", "2024-11", "2024-12", "2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05"], "axisLabel": {"rotate": 45, "fontSize": 10}}, "yAxis": [{"type": "value", "name": "MRR 流量（千元）", "nameTextStyle": {"fontSize": 11}}, {"type": "value", "name": "总 MRR（千元）", "nameTextStyle": {"fontSize": 11}, "splitLine": {"show": false}}], "dataZoom": [{"type": "inside"}, {"type": "slider", "height": 18, "bottom": 8}], "toolbox": {"feature": {"saveAsImage": {}, "dataView": {"readOnly": true}}}, "series": [{"name": "新增 MRR", "type": "bar", "stack": "flow", "data": [24.4, 27.4, 20.3, 29.0, 32.3, 31.0, 30.6, 39.8, 36.4, 42.6, 46.5, 52.5, 52.5, 56.7, 63.7, 71.5, 80.9, 75.4, 87.3, 90.0, 103.7, 105.9, 115.4, 125.1, 136.7, 148.9, 161.2, 172.5, 182.4, 203.4, 205.1, 212.9, 211.4, 213.0, 222.1, 230.5], "emphasis": {"focus": "series"}}, {"name": "扩展 MRR", "type": "bar", "stack": "flow", "data": [7.7, 7.4, 3.3, 6.9, 6.9, 8.6, 8.4, 6.1, 9.9, 12.7, 14.1, 8.5, 11.1, 13.3, 11.8, 16.7, 13.3, 13.0, 24.8, 18.2, 30.3, 16.9, 30.3, 28.6, 42.3, 45.7, 36.3, 47.4, 35.7, 54.1, 34.1, 50.4, 39.4, 69.6, 53.1, 61.8], "emphasis": {"focus": "series"}}, {"name": "流失 MRR", "type": "bar", "stack": "flow_neg", "data": [-6.4, -6.4, -6.0, -9.1, -6.4, -7.1, -9.1, -6.4, -11.0, -10.7, -11.7, -11.9, -11.3, -10.3, -12.8, -11.9, -15.9, -17.7, -20.5, -18.9, -21.8, -19.5, -20.2, -24.9, -23.5, -27.8, -24.1, -26.7, -36.0, -40.1, -39.8, -60.6, -65.2, -81.9, -106.5, -118.1], "itemStyle": {"color": "#c94a4a"}, "emphasis": {"focus": "series"}}, {"name": "总 MRR", "type": "line", "yAxisIndex": 1, "data": [25.7, 54.1, 71.7, 98.5, 131.3, 163.8, 193.7, 233.2, 268.5, 313.1, 362.0, 411.1, 463.4, 523.1, 585.8, 662.1, 740.4, 811.1, 902.7, 992.0, 1104.2, 1207.5, 1333.0, 1461.8, 1617.3, 1784.1, 1957.5, 2150.7, 2332.8, 2550.2, 2749.6, 2952.3, 3137.9, 3338.6, 3507.3, 3681.5], "smooth": true, "lineStyle": {"width": 3}, "symbol": "circle", "symbolSize": 5}]}, "insight": "总 MRR 呈持续上升趋势（26 → 3681 千元），但需注意红色流失柱在近期明显增高。新增和扩展虽然在增长，但流失增速更快，导致净新增 MRR 的增速放缓。", "height": 420}, {"id": "chart_growth_rate", "title": "MRR 与用户环比增速", "question": "增长速度是在加快还是放缓？用户增长与收入增长是否同步？", "option": {"tooltip": {"trigger": "axis"}, "legend": {"data": ["MRR 环比增速", "用户环比增速"], "top": 6}, "grid": {"left": 55, "right": 55, "top": 50, "bottom": 65}, "xAxis": {"type": "category", "data": ["2023-06", "2023-07", "2023-08", "2023-09", "2023-10", "2023-11", "2023-12", "2024-01", "2024-02", "2024-03", "2024-04", "2024-05", "2024-06", "2024-07", "2024-08", "2024-09", "2024-10", "2024-11", "2024-12", "2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05"], "axisLabel": {"rotate": 45, "fontSize": 10}}, "yAxis": {"type": "value", "name": "环比增速（%）", "axisLabel": {"formatter": "{value}%"}}, "dataZoom": [{"type": "inside"}, {"type": "slider", "height": 18, "bottom": 8}], "toolbox": {"feature": {"saveAsImage": {}, "dataView": {"readOnly": true}}}, "series": [{"name": "MRR 环比增速", "type": "line", "data": [null, 110.51, 32.53, 37.38, 33.3, 24.75, 18.25, 20.39, 15.14, 16.61, 15.62, 13.56, 12.72, 12.88, 11.99, 13.02, 11.83, 9.55, 11.29, 9.89, 11.31, 9.36, 10.39, 9.66, 10.64, 10.31, 9.72, 9.87, 8.47, 9.32, 7.82, 7.37, 6.29, 6.4, 5.05, 4.97], "smooth": true, "areaStyle": {"opacity": 0.12}, "lineStyle": {"width": 2.5}, "symbol": "circle", "symbolSize": 4}, {"name": "用户环比增速", "type": "line", "data": [null, 3.66, 1.83, 20.91, 3.2, -8.29, 18.44, -0.89, -3.64, 17.52, -2.67, 7.95, 16.65, -3.06, 20.4, 1.95, 10.63, 1.77, 11.93, -3.62, 11.08, 5.93, 15.05, -7.73, 16.53, 10.88, -0.61, 18.18, -2.75, 3.02, 16.36, 3.32, -2.47, 7.24, 8.77, 18.68], "smooth": true, "lineStyle": {"width": 2, "type": "dashed"}, "symbol": "diamond", "symbolSize": 4}]}, "insight": "MRR 环比增速呈现明显的减速趋势。前 6 个月均值 10%，近 6 个月降至 6%。用户增速与 MRR 增速大体同步，说明 ARPA 相对稳定，收入增长主要由用户规模驱动。", "height": 380}, {"id": "chart_revenue_composition", "title": "累计 MRR 流量构成", "question": "36 个月累计来看，新增 vs 扩展 vs 流失各占多少？", "option": {"tooltip": {"trigger": "item", "formatter": "{b}: {c} 千元 ({d}%)"}, "legend": {"orient": "vertical", "right": 20, "top": "center"}, "toolbox": {"feature": {"saveAsImage": {}, "dataView": {"readOnly": true}}}, "series": [{"type": "pie", "radius": ["40%", "70%"], "center": ["40%", "50%"], "avoidLabelOverlap": true, "itemStyle": {"borderRadius": 4, "borderColor": "#fffdf8", "borderWidth": 2}, "label": {"formatter": "{b}\n{d}%", "fontSize": 12}, "data": [{"value": 3741.0, "name": "新增 MRR"}, {"value": 898.7, "name": "扩展 MRR"}, {"value": 958.2, "name": "流失 MRR", "itemStyle": {"color": "#c94a4a"}}]}]}, "insight": "扩展收入占新增+扩展总额的 19%，反映存量客户的价值挖掘能力。流失占总流入的 21%。从累计看侵蚀效应有限，但近期流失占比正在上升。", "height": 360}]}, {"id": "sec-retention", "title": "留存与流失分析", "narrative": "**这是本报告最关键的分析章节。**\n\nMRR 流失率近 6 个月均值 2.5%，较前 6 个月的 1.6% 上升了约 60%。流失率从 2025 年下半年开始系统性抬升，从 ~1.5% 区间升至 ~2.5%–3.4% 区间。\n\nNDR（净收入留存率）近 6 个月均值 99.2%，已跌破 100%。36 个月中有 19 个月 NDR 低于 100%，且集中在近期。这意味着存量客户收入已出现**净收缩**——扩展收入已不足以弥补流失。\n\nQuick Ratio 从前期均值 7.3 骤降至近 6 个月 3.8，最近 3 个月分别为 3.5、2.6、2.5，下降趋势陡峭。若按当前趋势，2–3 个月内可能触及 2.0 承压线。", "charts": [{"id": "chart_churn_ndr", "title": "MRR 流失率与净收入留存率 (NDR)", "question": "流失是否在恶化？存量客户收入是否还在净增长？", "option": {"tooltip": {"trigger": "axis", "axisPointer": {"type": "cross"}}, "legend": {"data": ["MRR 流失率", "净收入留存率 (NDR)"], "top": 6}, "grid": {"left": 55, "right": 60, "top": 50, "bottom": 65}, "xAxis": {"type": "category", "data": ["2023-06", "2023-07", "2023-08", "2023-09", "2023-10", "2023-11", "2023-12", "2024-01", "2024-02", "2024-03", "2024-04", "2024-05", "2024-06", "2024-07", "2024-08", "2024-09", "2024-10", "2024-11", "2024-12", "2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05"], "axisLabel": {"rotate": 45, "fontSize": 10}}, "yAxis": [{"type": "value", "name": "流失率（%）", "axisLabel": {"formatter": "{value}%"}}, {"type": "value", "name": "NDR（%）", "axisLabel": {"formatter": "{value}%"}, "splitLine": {"show": false}}], "dataZoom": [{"type": "inside"}, {"type": "slider", "height": 18, "bottom": 8}], "toolbox": {"feature": {"saveAsImage": {}, "dataView": {"readOnly": true}}}, "series": [{"name": "MRR 流失率", "type": "line", "data": [null, 24.9, 11.09, 12.69, 6.5, 5.41, 5.56, 3.3, 4.72, 3.99, 3.74, 3.29, 2.75, 2.22, 2.45, 2.03, 2.4, 2.39, 2.53, 2.09, 2.2, 1.77, 1.67, 1.87, 1.61, 1.72, 1.35, 1.36, 1.67, 1.72, 1.56, 2.2, 2.21, 2.61, 3.19, 3.37], "smooth": true, "lineStyle": {"width": 2.5, "color": "#c94a4a"}, "itemStyle": {"color": "#c94a4a"}, "areaStyle": {"opacity": 0.08, "color": "#c94a4a"}, "symbol": "circle", "symbolSize": 4}, {"name": "净收入留存率 (NDR)", "type": "line", "yAxisIndex": 1, "data": [null, 103.89, 95.01, 96.93, 100.51, 101.14, 99.57, 99.85, 99.53, 100.74, 100.77, 99.06, 99.95, 100.65, 99.81, 100.82, 99.61, 99.37, 100.53, 99.92, 100.86, 99.76, 100.84, 100.28, 101.29, 101.11, 100.68, 101.06, 99.99, 100.6, 99.78, 99.63, 99.13, 99.61, 98.4, 98.39], "smooth": true, "lineStyle": {"width": 2.5}, "symbol": "circle", "symbolSize": 4, "markLine": {"silent": true, "data": [{"yAxis": 100, "name": "NDR=100%", "lineStyle": {"type": "dashed", "color": "#9d9182"}}]}}]}, "insight": "红色流失率曲线在 2025 年下半年明显抬升，NDR 曲线同步下行并跌破 100% 虚线。这是业务健康度恶化的核心信号：存量客户收入已从净增长转为净收缩。", "height": 400}, {"id": "chart_quick_ratio", "title": "Quick Ratio 趋势", "question": "增长效率是否健康？每流失 1 元能补回多少？", "option": {"tooltip": {"trigger": "axis", "formatter": "{b}\u003cbr/>{a}: {c}"}, "legend": {"data": ["Quick Ratio"], "top": 6}, "grid": {"left": 55, "right": 30, "top": 50, "bottom": 65}, "xAxis": {"type": "category", "data": ["2023-06", "2023-07", "2023-08", "2023-09", "2023-10", "2023-11", "2023-12", "2024-01", "2024-02", "2024-03", "2024-04", "2024-05", "2024-06", "2024-07", "2024-08", "2024-09", "2024-10", "2024-11", "2024-12", "2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05"], "axisLabel": {"rotate": 45, "fontSize": 10}}, "yAxis": {"type": "value", "name": "Quick Ratio"}, "dataZoom": [{"type": "inside"}, {"type": "slider", "height": 18, "bottom": 8}], "toolbox": {"feature": {"saveAsImage": {}, "dataView": {"readOnly": true}}}, "series": [{"name": "Quick Ratio", "type": "line", "data": [5.02, 5.44, 3.93, 3.95, 6.12, 5.58, 4.29, 7.17, 4.21, 5.17, 5.18, 5.13, 5.63, 6.8, 5.9, 7.41, 5.92, 4.99, 5.47, 5.72, 6.15, 6.3, 7.21, 6.17, 7.62, 7.0, 8.2, 8.24, 6.06, 6.42, 6.01, 4.34, 3.85, 3.45, 2.58, 2.48], "smooth": true, "lineStyle": {"width": 2.5}, "symbol": "circle", "symbolSize": 4, "areaStyle": {"opacity": 0.1}, "markLine": {"silent": true, "data": [{"yAxis": 2, "name": "承压线", "lineStyle": {"type": "dashed", "color": "#c94a4a"}}, {"yAxis": 4, "name": "健康线", "lineStyle": {"type": "dashed", "color": "#4a6741"}}]}}]}, "insight": "Quick Ratio 从早期高位持续下降，近 3 个月加速下滑至 2.5–3.5 区间。虽然仍高于 2.0 承压线，但下降斜率陡峭。若流失继续加速而新增/扩展未能提速，该指标将进一步恶化。", "height": 380}]}, {"id": "sec-funnel", "title": "试用转化漏斗", "narrative": "试用 → 付费是 SaaS 获客漏斗的关键环节。36 个月累计 17,651 次试用，3,257 次付费转化，整体转化率 18.5%。\n\n转化率月度波动较大：最高达 22.9%，最低仅 13.0%。高波动通常意味着试用来源质量不稳定、onboarding 流程标准化不足、或销售跟进节奏不一致。值得注意的是，部分月份试用量大但转化率反而低，提示试用来源质量参差不齐。", "charts": [{"id": "chart_trial_funnel", "title": "试用量、转化量与转化率", "question": "试用转化效率如何？转化率是否稳定？", "option": {"tooltip": {"trigger": "axis", "axisPointer": {"type": "cross"}}, "legend": {"data": ["新试用数", "转化付费数", "转化率"], "top": 6}, "grid": {"left": 55, "right": 60, "top": 50, "bottom": 65}, "xAxis": {"type": "category", "data": ["2023-06", "2023-07", "2023-08", "2023-09", "2023-10", "2023-11", "2023-12", "2024-01", "2024-02", "2024-03", "2024-04", "2024-05", "2024-06", "2024-07", "2024-08", "2024-09", "2024-10", "2024-11", "2024-12", "2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05"], "axisLabel": {"rotate": 45, "fontSize": 10}}, "yAxis": [{"type": "value", "name": "人数"}, {"type": "value", "name": "转化率（%）", "axisLabel": {"formatter": "{value}%"}, "splitLine": {"show": false}}], "dataZoom": [{"type": "inside"}, {"type": "slider", "height": 18, "bottom": 8}], "toolbox": {"feature": {"saveAsImage": {}, "dataView": {"readOnly": true}}}, "series": [{"name": "新试用数", "type": "bar", "data": [284, 205, 567, 287, 427, 228, 245, 314, 454, 466, 615, 312, 583, 256, 392, 348, 333, 549, 699, 602, 694, 584, 350, 489, 712, 369, 401, 741, 402, 813, 731, 697, 647, 454, 608, 793], "barGap": "10%", "emphasis": {"focus": "series"}}, {"name": "转化付费数", "type": "bar", "data": [37, 40, 121, 50, 82, 37, 37, 66, 86, 90, 138, 46, 95, 47, 63, 70, 58, 82, 127, 111, 144, 112, 67, 92, 124, 58, 75, 125, 92, 179, 145, 133, 114, 64, 105, 145], "emphasis": {"focus": "series"}}, {"name": "转化率", "type": "line", "yAxisIndex": 1, "data": [13.03, 19.51, 21.34, 17.42, 19.2, 16.23, 15.1, 21.02, 18.94, 19.31, 22.44, 14.74, 16.3, 18.36, 16.07, 20.11, 17.42, 14.94, 18.17, 18.44, 20.75, 19.18, 19.14, 18.81, 17.42, 15.72, 18.7, 16.87, 22.89, 22.02, 19.84, 19.08, 17.62, 14.1, 17.27, 18.28], "smooth": true, "lineStyle": {"width": 2.5}, "symbol": "circle", "symbolSize": 5}]}, "insight": "试用量与转化量大体正相关，但转化率波动显著（13.0%–22.9%）。部分月份试用量大但转化率反而低，提示试用来源质量可能参差不齐。建议按渠道拆分转化率，识别高质量来源并优化低质量渠道投放。", "height": 400}]}, {"id": "sec-quality", "title": "收入质量与用户价值", "narrative": "ARPA（每用户平均收入）反映用户价值密度。当前 ARPA 约 0.137 千元/用户，36 个月来基本稳定。ARPA 稳定意味着收入增长主要由用户规模扩张驱动，而非提价或向上销售。\n\n活跃用户从 3,058 增长至 26,816，累计增幅 777%。用户增长与 MRR 增长高度同步，业务模型呈现典型的「规模驱动」特征。\n\n**关键问题**：在流失加速的背景下，单纯依赖用户规模增长的模式面临挑战——如果留存不住，获客投入的回报周期会缩短，LTV/CAC 会下降。", "charts": [{"id": "chart_users_arpa", "title": "活跃用户与 ARPA 趋势", "question": "用户价值密度是否在提升？增长靠量还是靠价？", "option": {"tooltip": {"trigger": "axis", "axisPointer": {"type": "cross"}}, "legend": {"data": ["活跃用户", "ARPA（千元/用户）"], "top": 6}, "grid": {"left": 60, "right": 65, "top": 50, "bottom": 65}, "xAxis": {"type": "category", "data": ["2023-06", "2023-07", "2023-08", "2023-09", "2023-10", "2023-11", "2023-12", "2024-01", "2024-02", "2024-03", "2024-04", "2024-05", "2024-06", "2024-07", "2024-08", "2024-09", "2024-10", "2024-11", "2024-12", "2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05"], "axisLabel": {"rotate": 45, "fontSize": 10}}, "yAxis": [{"type": "value", "name": "活跃用户数"}, {"type": "value", "name": "ARPA（千元）", "splitLine": {"show": false}}], "dataZoom": [{"type": "inside"}, {"type": "slider", "height": 18, "bottom": 8}], "toolbox": {"feature": {"saveAsImage": {}, "dataView": {"readOnly": true}}}, "series": [{"name": "活跃用户", "type": "bar", "data": [3058, 3170, 3228, 3903, 4028, 3694, 4375, 4336, 4178, 4910, 4779, 5159, 6018, 5834, 7024, 7161, 7922, 8062, 9024, 8697, 9661, 10234, 11774, 10864, 12660, 14038, 13953, 16490, 16037, 16521, 19224, 19863, 19372, 20774, 22596, 26816], "emphasis": {"focus": "series"}, "itemStyle": {"opacity": 0.6}}, {"name": "ARPA（千元/用户）", "type": "line", "yAxisIndex": 1, "data": [0.0084, 0.0171, 0.0222, 0.0252, 0.0326, 0.0443, 0.0443, 0.0538, 0.0643, 0.0638, 0.0757, 0.0797, 0.077, 0.0897, 0.0834, 0.0925, 0.0935, 0.1006, 0.1, 0.1141, 0.1143, 0.118, 0.1132, 0.1346, 0.1277, 0.1271, 0.1403, 0.1304, 0.1455, 0.1544, 0.143, 0.1486, 0.162, 0.1607, 0.1552, 0.1373], "smooth": true, "lineStyle": {"width": 2.5}, "symbol": "circle", "symbolSize": 4}]}, "insight": "活跃用户持续增长，ARPA 基本稳定。收入增长主要靠用户规模扩张驱动。在流失加速的背景下，提升 ARPA（通过功能分层定价、高级版本推广等）成为维持增长质量的关键杠杆——每个留下来的客户需要贡献更多收入。", "height": 400}], "tables": [{"title": "核心 KPI 对比：近 6 个月 vs 前 6 个月", "columns": ["指标", "前 6 个月", "近 6 个月", "变化", "判断"], "rows": [["总 MRR 均值（千元）", "2065", "3228", "+56%", "↑ 仍在增长"], ["MRR 环比增速", "9.7%", "6.3%", "-3.4%", "↓ 明显放缓"], ["MRR 流失率", "1.6%", "2.5%", "+1.0%", "↑ 显著恶化"], ["NDR", "100.8%", "99.2%", "-1.6pp", "↓ 跌破 100%"], ["Quick Ratio", "7.3", "3.8", "-3.5", "↓ 快速下降"], ["试用转化率", "18.9%", "17.7%", "-1.2pp", "→ 波动较大"], ["ARPA（千元）", "0.1376", "0.1511", "+9.9%", "→ 基本稳定"]]}]}], "conclusions": {"narrative": "这份数据呈现一个**「增长未停、但质量在恶化」**的故事。总 MRR 仍在上升，用户规模仍在扩大，但近 6 个月几乎所有健康度指标都在亮红灯：\n\n- 流失率上升 60%（1.6% → 2.5%）\n- NDR 跌破 100%（100.8% → 99.2%），存量收入净收缩\n- Quick Ratio 从 7.3 骤降至 3.8，逼近承压线\n- MRR 环比增速从 10% 降至 6%\n\n如果不采取干预措施，按当前趋势外推，Quick Ratio 可能在 2–3 个月内触及 2.0 承压线，届时增长将变得非常低效。**流失问题是当前最紧迫的议题**——它同时拖累了 NDR、Quick Ratio 和增速。", "recommendations": [{"title": "紧急：启动流失根因分析，按客户分层定位流失来源", "detail": "流失率从 1.6% 升至 2.5%，是 NDR 跌破 100% 和 Quick Ratio 下降的直接原因。建议立即：(1) 按客户规模、行业、使用频率、合同期限分层拆解流失来源；(2) 对近 3 个月流失客户做回访，识别流失原因（产品满意度/价格/竞争/需求变化）；(3) 建立流失预警模型，在客户活跃度下降时主动触达。", "priority": "高"}, {"title": "建立 NDR 与 Quick Ratio 的月度监控与预警机制", "detail": "建议将 NDR 和 Quick Ratio 纳入月度经营会议的核心看板。设定预警阈值：NDR \u003c 100% 或 Quick Ratio \u003c 3 时触发专项分析。当前两个指标均已触发预警，需要持续跟踪直到趋势逆转。", "priority": "高"}, {"title": "加速扩展收入：推动存量客户向上销售", "detail": "扩展收入占流入的 19%，说明产品有向上销售能力，但近期扩展速度不足以对冲流失。建议：(1) 识别高活跃但未升级的客户群体，定向推送高级功能；(2) 引入使用量阶梯定价，让高用量客户自然贡献更多收入；(3) 建立客户成功团队，主动推动关键客户的扩展。", "priority": "高"}, {"title": "标准化试用转化流程，提升获客效率", "detail": "转化率在 13.0%–22.9% 之间波动。在流失加速的背景下，每个新客的价值更加重要。建议：(1) 按渠道追踪试用来源质量与后续留存；(2) 建立标准化 onboarding 流程；(3) 设定转化率基线并纳入运营看板。", "priority": "中"}, {"title": "探索 ARPA 提升路径，降低对规模扩张的单一依赖", "detail": "ARPA 36 个月基本未变，收入增长完全依赖用户规模。在流失加速的环境下，单纯追求用户增长的 ROI 会下降。建议引入功能分层定价（如 Advanced/Enterprise 版本），提升每用户收入，让增长更可持续。", "priority": "中"}]}, "appendix": {"processing_notes": ["原始数据 36 行 × 7 列，无缺失值、无重复行，日期字段为月度等间隔序列", "总 MRR 通过逐月累加 Net New MRR（新增 + 扩展 − 流失）计算得出；首月期初 MRR 假设为 0", "MRR 流失率 = 当月流失 MRR / 月初 MRR；首月因无前期数据，以期初 MRR = 首月总 MRR − 首月净新增作为分母", "NDR = (月初 MRR + 扩展 MRR − 流失 MRR) / 月初 MRR；>100% 表示负净流失", "Quick Ratio = (新增 MRR + 扩展 MRR) / 流失 MRR；数据中无「收缩 MRR」字段，收缩部分为 0", "ARPA = 总 MRR / 活跃用户数；活跃用户数作为账户数代理指标，可能与实际付费账户数存在偏差", "环比增速 = (当月总 MRR − 上月总 MRR) / 上月总 MRR；首月无环比数据", "所有金额单位为「千元」，报告中保留原始单位未做换算"], "methods_notes": ["本报告以描述性分析为主，未做统计检验或预测建模。36 个月数据点满足趋势描述需求，但如需预测建议补充至 48+ 个月", "未引入外部行业基准数据（用户未提供且未授权联网检索），所有判断基于数据内部趋势对比", "Quick Ratio 趋势外推仅为方向性参考，不构成精确预测", "试用转化率未区分转化窗口期（如 14 天/30 天），如实际存在窗口期差异，月度波动可能部分源于统计口径变化"]}};
+} catch {
+  window.__REPORT_DATA__ = null;
+}
 
-(function () {
-  const D = window.__REPORT_DATA__;
-  if (!D) { document.body.innerHTML = '<p style="padding:40px">报告数据注入失败：数据占位符未被替换。</p>'; return; }
-  const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  // 行内有限 Markdown：**加粗**
-  const mdInline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-  // 短字段：加粗 + 换行（行为与原 md 完全一致）
-  const md = (s) => mdInline(s).replace(/\n/g, '<br>');
-  // narrative 专用块级 Markdown：空行分段、### 小标题、-/1. 列表（\d{1,3} 防年份误判，兼容 1、）
-  const mdBlock = (s) => {
-    const out = []; let para = [], list = null;
-    const fp = () => { if (para.length) { out.push('<p>' + para.map(mdInline).join('<br>') + '</p>'); para = []; } };
-    const fl = () => { if (list) { out.push('<' + list.t + '>' + list.items.map(i => '<li>' + mdInline(i) + '</li>').join('') + '</' + list.t + '>'); list = null; } };
-    for (const raw of String(s ?? '').split('\n')) {
-      const line = raw.trim(); let m;
-      if (!line) { fp(); fl(); }
-      else if ((m = line.match(/^###\s+(.*)/)))        { fp(); fl(); out.push('<h4>' + mdInline(m[1]) + '</h4>'); }
-      else if ((m = line.match(/^[-*]\s+(.*)/)))       { fp(); if (list && list.t !== 'ul') fl(); list = list || { t: 'ul', items: [] }; list.items.push(m[1]); }
-      else if ((m = line.match(/^\d{1,3}[.、]\s*(.*)/))) { fp(); if (list && list.t !== 'ol') fl(); list = list || { t: 'ol', items: [] }; list.items.push(m[1]); }
-      else { fl(); para.push(line); }
-    }
-    fp(); fl(); return out.join('');
-  };
+const D = window.__REPORT_DATA__;
+const $ = (id) => document.getElementById(id);
+const isEnglish = /^en(?:[-_]|$)/i.test(D?.meta?.lang || '');
+const copy = isEnglish ? {
+  title: 'Data Analysis Report', quality: 'Data quality', figure: 'Figure', table: 'Table', insight: 'Interpretation',
+  positive: 'Positive', negative: 'Risk', warning: 'Watch', neutral: 'Note',
+  high: 'High', medium: 'Medium', low: 'Low', recommendation: 'Recommendation',
+  chartUnavailable: 'The chart library could not load. Check your internet connection and reload the report.',
+} : {
+  title: '数据分析报告', quality: '数据质量', figure: '图', table: '表', insight: '解读',
+  positive: '正向', negative: '风险', warning: '关注', neutral: '提示',
+  high: '高', medium: '中', low: '低', recommendation: '建议',
+  chartUnavailable: '图表库加载失败。请检查网络连接后重新打开报告。',
+};
 
-  /* ---------- 报头与元信息 ---------- */
-  document.title = D.meta.title || '数据分析报告';
-  $('r-title').textContent = D.meta.title || '数据分析报告';
+function localizePage() {
+  if (!isEnglish) return;
+  document.documentElement.lang = 'en';
+  document.querySelectorAll('[data-en]').forEach(el => { el.textContent = el.dataset.en; });
+  $('report-meta').setAttribute('aria-label', 'Report information');
+  $('btn-export-pdf').title = 'Print or export as PDF';
+}
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// 行内有限 Markdown：**加粗**
+const mdInline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+// 短字段：加粗 + 换行（行为与原 md 完全一致）
+const md = (s) => mdInline(s).replace(/\n/g, '<br>');
+// narrative 专用块级 Markdown：空行分段、### 小标题、-/1. 列表（\d{1,3} 防年份误判，兼容 1、）
+const mdBlock = (s) => {
+  const out = []; let para = [], list = null;
+  const fp = () => { if (para.length) { out.push('<p>' + para.map(mdInline).join('<br>') + '</p>'); para = []; } };
+  const fl = () => { if (list) { out.push('<' + list.t + '>' + list.items.map(i => '<li>' + mdInline(i) + '</li>').join('') + '</' + list.t + '>'); list = null; } };
+  for (const raw of String(s ?? '').split('\n')) {
+    const line = raw.trim(); let m;
+    if (!line) { fp(); fl(); }
+    else if ((m = line.match(/^###\s+(.*)/)))        { fp(); fl(); out.push('<h4>' + mdInline(m[1]) + '</h4>'); }
+    else if ((m = line.match(/^[-*]\s+(.*)/)))       { fp(); if (list && list.t !== 'ul') fl(); list = list || { t: 'ul', items: [] }; list.items.push(m[1]); }
+    else if ((m = line.match(/^\d{1,3}[.、]\s*(.*)/))) { fp(); if (list && list.t !== 'ol') fl(); list = list || { t: 'ol', items: [] }; list.items.push(m[1]); }
+    else { fl(); para.push(line); }
+  }
+  fp(); fl(); return out.join('');
+};
+
+/* ---------- 报头与元信息 ---------- */
+function renderHeader() {
+  document.title = D.meta.title || copy.title;
+  $('r-title').textContent = document.title;
   $('r-subtitle').textContent = D.meta.subtitle || '';
   $('r-date').textContent = D.meta.date || '';
   $('r-industry').textContent = D.meta.industry_label || '';
@@ -483,12 +511,14 @@ window.__REPORT_DATA__ = {"meta": {"title": "SaaS 经营全景分析", "subtitle
   ['r-date', 'r-industry', 'r-audience'].forEach(id => {
     const el = $(id); if (!el.textContent) el.closest('li').style.display = 'none';
   });
+}
 
-  /* ---------- 1 核心发现 ---------- */
-  const tone = { positive: ['t-positive', '正向'], negative: ['t-negative', '风险'],
-                 warning:  ['t-warning', '关注'],  neutral:  ['t-neutral', '提示'] };
+/* ---------- 1 核心发现 ---------- */
+function renderFindings() {
+  const tone = { positive: ['t-positive', copy.positive], negative: ['t-negative', copy.negative],
+                 warning:  ['t-warning', copy.warning],  neutral:  ['t-neutral', copy.neutral] };
   $('findings-list').innerHTML = (D.key_findings || []).map((f, i) => {
-    const [cls, tag] = tone[f.type] || tone.neutral;
+    const [cls, tag] = Object.hasOwn(tone, f.type) ? tone[f.type] : tone.neutral;
     return `
     <article class="finding">
       <span class="finding-no ${cls}">${String(i + 1).padStart(2, '0')}</span>
@@ -499,12 +529,16 @@ window.__REPORT_DATA__ = {"meta": {"title": "SaaS 经营全景分析", "subtitle
       <span class="finding-tag ${cls}">${tag}</span>
     </article>`;
   }).join('');
+}
 
-  /* ---------- 2 背景与目标 ---------- */
+/* ---------- 2 背景与目标 ---------- */
+function renderBackground() {
   $('bg-narrative').innerHTML = mdBlock(D.background?.narrative || '');
   $('bg-objectives').innerHTML = (D.background?.objectives || []).map(o => `<li>${md(o)}</li>`).join('');
+}
 
-  /* ---------- 3 数据概况 ---------- */
+/* ---------- 3 数据概况 ---------- */
+function renderOverview() {
   $('ov-narrative').innerHTML = mdBlock(D.data_overview?.narrative || '');
   $('ov-stats').innerHTML = (D.data_overview?.stats || []).map(s => `
     <div class="stat">
@@ -512,90 +546,113 @@ window.__REPORT_DATA__ = {"meta": {"title": "SaaS 经营全景分析", "subtitle
       <p class="stat-value">${esc(s.value)}</p>
       ${s.note ? `<p class="stat-note">${esc(s.note)}</p>` : ''}
     </div>`).join('');
-  $('ov-quality').innerHTML = '<span class="q-label">数据质量</span>' + md(D.data_overview?.quality_summary || '—');
+  $('ov-quality').innerHTML = `<span class="q-label">${copy.quality}</span>` + md(D.data_overview?.quality_summary || '—');
+}
 
-  /* ---------- 4 深入分析 ---------- */
-  const chartJobs = [];
-  let figNo = 0, tabNo = 0;
-  const numLike = (v) => /^[\s¥$€＋+\-−]*[\d,.]+\s*[%％万亿kKmMwW]*\s*$/.test(String(v ?? '').trim());
-  // 表格双模式：≤TBL_STATIC_MAX 行直出静态出版表；超过则交 Grid.js 交互表（分页/搜索/排序）
-  const TBL_STATIC_MAX = 20;
-  const gridJobs = [];
-  // 解析展示格式字符串为可比数字："¥1,200,000"→1200000、"12.4%"→12.4、"3.2万"→32000；失败返 null
-  const parseNum = (v) => {
-    const s = String(v ?? '').trim().replace(/[¥$€,\s＋+]/g, '').replace(/％/g, '%').replace(/−/g, '-');
-    const n = parseFloat(s);
-    if (isNaN(n)) return null;
-    return n * (/亿/.test(s) ? 1e8 : /[万wW]/.test(s) ? 1e4 : /[mM]$/.test(s) ? 1e6 : /[kK]$/.test(s) ? 1e3 : 1);
-  };
-  const numCompare = (a, b) => {
-    const x = parseNum(a), y = parseNum(b);
-    if (x === null && y === null) return 0;
-    if (x === null) return 1;          // 非数值（"—"等）排后；desc 时被库取反，接受
-    if (y === null) return -1;
-    return x > y ? 1 : x < y ? -1 : 0;
-  };
-  const GRID_LANG = {
-    search: { placeholder: '搜索表格内容…' },
-    sort: { sortAsc: '升序排列', sortDesc: '降序排列' },
-    pagination: { previous: '上一页', next: '下一页',
-      navigate: (page, pages) => `第 ${page} 页，共 ${pages} 页`,
-      page: (page) => `第 ${page} 页`,
-      showing: '当前显示', to: '至', of: '条，共', results: () => '条记录' },
-    loading: '加载中…', noRecordsFound: '没有匹配的记录', error: '表格数据加载出错',
-  };
-  // 静态出版表：≤20 行的直出路径，也是 Grid.js 双源皆失败时的降级渲染（拼接与历史版本逐字一致）
-  const staticTableHtml = (t, numCols) => `
-          <table>
-            <thead><tr>${(t.columns || []).map((c, ci) => `<th${numCols[ci] ? ' class="num"' : ''}>${esc(c)}</th>`).join('')}</tr></thead>
-            <tbody>${(t.rows || []).map(r => `<tr>
-              ${r.map((v, ci) => `<td${numCols[ci] ? ' class="num"' : ''}>${esc(v)}</td>`).join('')}</tr>`).join('')}
-            </tbody>
-          </table>`;
-  $('analysis-sections').innerHTML = (D.sections || []).map((sec, si) => `
-    <section id="${esc(sec.id)}" class="reveal">
-      <div class="section-head"><span class="section-index">${String(si + 4).padStart(2, '0')}</span><h2 class="section-title">${esc(sec.title)}</h2></div>
-      ${sec.narrative ? `<div class="narrative prose">${mdBlock(sec.narrative)}</div>` : ''}
-      ${(sec.charts || []).map(ch => {
-        chartJobs.push(ch); figNo += 1;
-        return `
-        <figure class="figure" style="margin-left:0;margin-right:0">
-          <figcaption>
-            <div class="figure-mark"></div>
-            <p class="figure-title">${esc(ch.title)}</p>
-            <p class="figure-sub"><span>${esc(ch.question || '')}</span><span class="figure-no">图 ${figNo}</span></p>
-          </figcaption>
-          <div id="${esc(ch.id)}" class="chart-box" style="height:${(ch.height || 400)}px"></div>
-          <div class="figure-insight"><span class="insight-label">解读</span>${md(ch.insight || '')}</div>
-        </figure>`;
-      }).join('')}
-      ${(sec.tables || []).map(t => {
-        tabNo += 1;
-        const numCols = (t.columns || []).map((_, ci) => {
-          const vals = (t.rows || []).map(r => r[ci]).filter(v => String(v ?? '').trim() !== '');
-          return vals.length > 0 && vals.filter(numLike).length / vals.length > 0.6;
-        });
-        const head = `
-        <div class="table-block">
-          <div class="figure-mark"></div>
-          <p class="tbl-title">${esc(t.title)}</p>
-          <p class="tbl-sub"><span class="figure-no">表 ${tabNo}</span></p>`;
-        if ((t.rows || []).length <= TBL_STATIC_MAX) return `${head}${staticTableHtml(t, numCols)}
-        </div>`;
-        const gid = `tbl-grid-${tabNo}`;        // >20 行：先出空容器，交 renderGrids 渲染
-        gridJobs.push({ gid, t, numCols });
-        return `${head}
-          <div id="${gid}"></div>
-        </div>`;
-      }).join('')}
-    </section>`).join('');
+/* ---------- 4 深入分析 ---------- */
+const numLike = (v) => /^[\s¥$€＋+\-−]*[\d,.]+\s*[%％万亿kKmMwW]*\s*$/.test(String(v ?? '').trim());
+// 表格双模式：≤TBL_STATIC_MAX 行直出静态出版表；超过则交 Grid.js 交互表（分页/搜索/排序）
+const TBL_STATIC_MAX = 20;
+// 解析展示格式字符串为可比数字："¥1,200,000"→1200000、"12.4%"→12.4、"3.2万"→32000；失败返 null
+const parseNum = (v) => {
+  const s = String(v ?? '').trim().replace(/[¥$€,\s＋+]/g, '').replace(/％/g, '%').replace(/−/g, '-');
+  const n = parseFloat(s);
+  if (isNaN(n)) return null;
+  return n * (/亿/.test(s) ? 1e8 : /[万wW]/.test(s) ? 1e4 : /[mM]$/.test(s) ? 1e6 : /[kK]$/.test(s) ? 1e3 : 1);
+};
+const numCompare = (a, b) => {
+  const x = parseNum(a), y = parseNum(b);
+  if (x === null && y === null) return 0;
+  if (x === null) return 1;          // 非数值（"—"等）排后；desc 时被库取反，接受
+  if (y === null) return -1;
+  return x > y ? 1 : x < y ? -1 : 0;
+};
+const GRID_LANG = isEnglish ? {
+  search: { placeholder: 'Search table…' },
+  sort: { sortAsc: 'Sort ascending', sortDesc: 'Sort descending' },
+  pagination: { previous: 'Previous', next: 'Next',
+    navigate: (page, pages) => `Page ${page} of ${pages}`,
+    page: (page) => `Page ${page}`,
+    showing: 'Showing', to: 'to', of: 'of', results: () => 'records' },
+  loading: 'Loading…', noRecordsFound: 'No matching records', error: 'Could not load table data',
+} : {
+  search: { placeholder: '搜索表格内容…' },
+  sort: { sortAsc: '升序排列', sortDesc: '降序排列' },
+  pagination: { previous: '上一页', next: '下一页',
+    navigate: (page, pages) => `第 ${page} 页，共 ${pages} 页`,
+    page: (page) => `第 ${page} 页`,
+    showing: '当前显示', to: '至', of: '条，共', results: () => '条记录' },
+  loading: '加载中…', noRecordsFound: '没有匹配的记录', error: '表格数据加载出错',
+};
+// 静态出版表：≤20 行的直出路径，也是 Grid.js 双源皆失败时的降级渲染（拼接与历史版本逐字一致）
+const staticTableHtml = (t, numCols) => `
+        <table>
+          <thead><tr>${(t.columns || []).map((c, ci) => `<th${numCols[ci] ? ' class="num"' : ''}>${esc(c)}</th>`).join('')}</tr></thead>
+          <tbody>${(t.rows || []).map(r => `<tr>
+            ${r.map((v, ci) => `<td${numCols[ci] ? ' class="num"' : ''}>${esc(v)}</td>`).join('')}</tr>`).join('')}
+          </tbody>
+        </table>`;
+function chartHtml(ch, number) {
+  const height = Number(ch.height);
+  return `
+  <figure class="figure" style="margin-left:0;margin-right:0">
+    <figcaption>
+      <div class="figure-mark"></div>
+      <p class="figure-title">${esc(ch.title)}</p>
+      <p class="figure-sub"><span>${esc(ch.question || '')}</span><span class="figure-no">${copy.figure} ${number}</span></p>
+    </figcaption>
+    <div id="${esc(ch.id)}" class="chart-box" style="height:${Number.isFinite(height) && height > 0 ? height : 400}px"></div>
+    <div class="figure-insight"><span class="insight-label">${copy.insight}</span>${md(ch.insight || '')}</div>
+  </figure>`;
+}
 
-  /* ---------- 5 结论与建议 ---------- */
-  $('cc-no').textContent = String((D.sections || []).length + 4).padStart(2, '0');
+function tableHtml(t, number, gridJobs) {
+  const numCols = (t.columns || []).map((_, ci) => {
+    const vals = (t.rows || []).map(r => r[ci]).filter(v => String(v ?? '').trim() !== '');
+    return vals.length > 0 && vals.filter(numLike).length / vals.length > 0.6;
+  });
+  const head = `
+  <div class="table-block">
+    <div class="figure-mark"></div>
+    <p class="tbl-title">${esc(t.title)}</p>
+    <p class="tbl-sub"><span class="figure-no">${copy.table} ${number}</span></p>`;
+  if ((t.rows || []).length <= TBL_STATIC_MAX) return `${head}${staticTableHtml(t, numCols)}
+  </div>`;
+  const gid = `tbl-grid-${number}`;        // >20 行：先出空容器，交 renderGrids 渲染
+  gridJobs.push({ gid, t, numCols });
+  return `${head}
+    <div id="${gid}"></div>
+  </div>`;
+}
+
+function renderAnalysis(sections) {
+  const chartJobs = [], gridJobs = [];
+  let tableCount = 0;
+  $('analysis-sections').innerHTML = sections.map((sec, si) => {
+    const charts = (sec.charts || []).map(ch => {
+      chartJobs.push(ch);
+      return chartHtml(ch, chartJobs.length);
+    }).join('');
+    const tables = (sec.tables || []).map(t => tableHtml(t, ++tableCount, gridJobs)).join('');
+    return `
+      <section id="${esc(sec.id)}" class="reveal">
+        <div class="section-head"><span class="section-index">${String(si + 4).padStart(2, '0')}</span><h2 class="section-title">${esc(sec.title)}</h2></div>
+        ${sec.narrative ? `<div class="narrative prose">${mdBlock(sec.narrative)}</div>` : ''}
+        ${charts}${tables}
+      </section>`;
+  }).join('');
+  return { chartJobs, gridJobs };
+}
+
+/* ---------- 5 结论与建议 ---------- */
+function renderConclusions(sectionCount) {
+  $('cc-no').textContent = String(sectionCount + 4).padStart(2, '0');
   $('cc-narrative').innerHTML = mdBlock(D.conclusions?.narrative || '');
-  const prio = { '高': ['p-high', '高'], '中': ['p-mid', '中'], '低': ['p-low', '低'] };
+  const high = ['p-high', copy.high], medium = ['p-mid', copy.medium], low = ['p-low', copy.low];
+  const prio = { '高': high, '中': medium, '低': low, high, medium, low };
   $('cc-recommendations').innerHTML = (D.conclusions?.recommendations || []).map((r, i) => {
-    const [cls, label] = prio[r.priority] || ['p-low', r.priority || '建议'];
+    const key = String(r.priority ?? '').trim().toLowerCase();
+    const [cls, label] = Object.hasOwn(prio, key) ? prio[key] : ['p-low', r.priority || copy.recommendation];
     return `
     <div class="rec">
       <span class="rec-prio ${cls}">${esc(label)}</span>
@@ -603,22 +660,27 @@ window.__REPORT_DATA__ = {"meta": {"title": "SaaS 经营全景分析", "subtitle
         ${r.detail ? `<p class="rec-detail">${md(r.detail)}</p>` : ''}</div>
     </div>`;
   }).join('');
+}
 
-  /* ---------- 6 附录 ---------- */
+/* ---------- 6 附录 ---------- */
+function renderAppendix() {
   $('ap-processing').innerHTML = (D.appendix?.processing_notes || []).map(n => `<li>${md(n)}</li>`).join('');
   const mn = D.appendix?.methods_notes || [];
   if (mn.length) { $('ap-methods-title').style.display = ''; $('ap-methods').innerHTML = mn.map(n => `<li>${md(n)}</li>`).join(''); }
+}
 
-  /* ---------- 目录 ---------- */
+/* ---------- 目录 ---------- */
+function renderContents(sections) {
+  const heading = (id) => [id, $(id).querySelector('.section-title, summary').textContent];
   const tocItems = [
-    ['sec-findings', '核心发现'], ['sec-background', '分析背景与目标'], ['sec-overview', '数据概况'],
-    ...(D.sections || []).map(s => [s.id, s.title]),
-    ['sec-conclusions', '结论与建议'], ['sec-appendix', '附录：数据处理说明'],
+    heading('sec-findings'), heading('sec-background'), heading('sec-overview'),
+    ...sections.map(s => [s.id, s.title]),
+    heading('sec-conclusions'), heading('sec-appendix'),
   ];
   $('toc-list').innerHTML = tocItems.map(([id, label], i) =>
     `<li><a href="#${esc(id)}" data-sec="${esc(id)}"><span class="toc-no">${String(i + 1).padStart(2, '0')}</span><span>${esc(label)}</span></a></li>`).join('');
 
-  /* ---------- 滚动显现 + 目录跟随 ---------- */
+  // 显现新进入视口的段落，并同步高亮目录。
   if (window.IntersectionObserver) {
     const revealObs = new IntersectionObserver((es) => es.forEach(e => {
       if (e.isIntersecting) { e.target.classList.add('on'); revealObs.unobserve(e.target); }
@@ -635,72 +697,192 @@ window.__REPORT_DATA__ = {"meta": {"title": "SaaS 经营全景分析", "subtitle
   } else {
     document.querySelectorAll('.reveal').forEach(el => el.classList.add('on'));
   }
+}
 
-  /* ---------- ECharts 渲染 ---------- */
-  function renderCharts() {
-    if (!window.echarts) { setTimeout(renderCharts, 300); return; }  // 等待备源加载
-    // economist 主题：「红印·出版」同源色板；option 自带配置优先于主题
-    const FONT = '-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
-    const AXIS = { axisLine: { lineStyle: { color: '#121212' } }, axisTick: { lineStyle: { color: '#c9c9c9' } },
-                   axisLabel: { color: '#6b6b6b' }, splitLine: { lineStyle: { color: '#e3e3e3' } },
-                   nameTextStyle: { color: '#9a9a9a' } };
-    echarts.registerTheme('economist', {
-      color: ['#006ba6', '#3ebcd2', '#e3120b', '#f6a44c', '#76c0c1', '#963c4c', '#1d3956', '#b5b5b5'],
-      backgroundColor: 'transparent',
-      textStyle: { fontFamily: FONT, color: '#6b6b6b' },
-      categoryAxis: AXIS, valueAxis: AXIS, timeAxis: AXIS, logAxis: AXIS,
-      legend: { textStyle: { color: '#404040', fontFamily: FONT } },
-      title: { textStyle: { color: '#121212', fontFamily: FONT }, subtextStyle: { color: '#9a9a9a' } },
-      tooltip: { backgroundColor: '#ffffff', borderColor: '#dcdcdc', borderWidth: 1,
-                 textStyle: { color: '#121212', fontFamily: FONT },
-                 extraCssText: 'box-shadow:0 4px 14px rgba(0,0,0,.10)' },
-      toolbox: { iconStyle: { borderColor: '#9a9a9a' } },
-      dataZoom: { borderColor: '#c9c9c9', fillerColor: 'rgba(0,107,166,0.08)',
-                  handleStyle: { color: '#006ba6' }, textStyle: { color: '#9a9a9a' } },
-      visualMap: { textStyle: { color: '#6b6b6b' } },
-    });
-    const instances = chartJobs.map(ch => {
-      const el = document.getElementById(ch.id);
-      if (!el || !ch.option) return null;
-      const inst = echarts.init(el, 'economist');
-      inst.setOption(ch.option);
-      return inst;
-    }).filter(Boolean);
-    window.addEventListener('resize', () => instances.forEach(i => i.resize()));
-  }
-  renderCharts();
+/* ---------- 按需加载 CDN 库 ---------- */
+const CDN_TIMEOUT_MS = 4000;
 
-  /* ---------- Grid.js 渲染（>20 行交互表） ---------- */
-  function renderGrids(tries) {
-    if (!gridJobs.length) return;
-    if (!window.gridjs) {
-      if (tries > 20) {   // ~6 秒双源皆失败：降级为静态全量表，数据不丢
-        gridJobs.forEach(j => { document.getElementById(j.gid).outerHTML = staticTableHtml(j.t, j.numCols); });
-        return;
+function requestScript(name, url, getAcceptedLibrary) {
+  return new Promise(resolve => {
+    const script = document.createElement('script');
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      script.remove();
+      resolve();
+    }, CDN_TIMEOUT_MS);
+
+    function finish(loaded) {
+      clearTimeout(timeout);
+      script.onload = null;
+      script.onerror = null;
+      if (!loaded) script.remove();
+      if (!timedOut) {
+        resolve(loaded ? window[name] : undefined);
+      } else if (loaded) {
+        // A script can finish executing after it was removed. Keep the library that rendered the report.
+        const accepted = getAcceptedLibrary();
+        if (accepted) window[name] = accepted;
       }
-      setTimeout(() => renderGrids(tries + 1), 300); return;
     }
-    gridJobs.forEach(j => {
-      new gridjs.Grid({
-        // 数字列：解析值排序 + data-num 对齐钩子；attributes 禁注 class/style（会覆盖 autoWidth 列宽）
-        columns: (j.t.columns || []).map((c, ci) => (j.numCols[ci]
-          ? { name: c, sort: { compare: numCompare }, attributes: { 'data-num': '' } }
-          : { name: c })),
-        data: j.t.rows || [],
-        sort: true,
-        search: true,
-        pagination: { limit: 15, summary: true },   // 阈值 21 行起步，恒有 ≥2 页，分页不空转
-        language: GRID_LANG,
-      }).render(document.getElementById(j.gid));
-    });
-  }
-  renderGrids(0);
 
-  /* ---------- 导出 PDF（浏览器原生打印，100% CSS 保真） ---------- */
-  document.getElementById('btn-export-pdf').addEventListener('click', function () {
-    window.print();
+    script.onload = () => finish(true);
+    script.onerror = () => finish(false);
+    script.src = url;
+    document.head.appendChild(script);
   });
-})();
+}
+
+async function loadLibrary(name) {
+  if (window[name]) return window[name];
+  const sources = $('report-dependencies').content.querySelectorAll(`script[data-library="${name}"]`);
+  let accepted;
+  for (const source of sources) {
+    accepted = window[name] || await requestScript(name, source.src, () => accepted);
+    if (accepted) break;
+  }
+  return accepted || window[name];
+}
+
+function loadGridStyles() {
+  const [primary, fallback] = $('report-dependencies').content.querySelectorAll('link');
+  const stylesheet = document.createElement('link');
+  stylesheet.rel = 'stylesheet';
+  stylesheet.href = primary.href;
+  stylesheet.onerror = () => {
+    stylesheet.onerror = null;
+    stylesheet.href = fallback.href;
+  };
+  // 自定义报告样式后置，覆盖表格库的默认主题。
+  $('report-styles').before(stylesheet);
+}
+
+/* ---------- ECharts 渲染 ---------- */
+function registerChartTheme(echarts) {
+  // economist 主题：「红印·出版」同源色板；option 自带配置优先于主题
+  // 系列色经色彩科学校验（workspace/validate_palette.py，OKLCH 亮度带/色度下限/
+  // Machado CVD 分离/对比度≥3:1 全过，white 表面）——改动任何 hex 须重跑该校验
+  const FONT = '-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+  const AXIS = { axisLine: { lineStyle: { color: '#121212' } }, axisTick: { lineStyle: { color: '#c9c9c9' } },
+                 axisLabel: { color: '#6b6b6b' }, splitLine: { lineStyle: { color: '#e3e3e3' } },
+                 nameTextStyle: { color: '#9a9a9a' } };
+  echarts.registerTheme('economist', {
+    color: ['#006ba6', '#11a2b8', '#e3120b', '#d18221', '#189fa2', '#963c4c', '#20578d', '#a5762e'],
+    backgroundColor: 'transparent',
+    textStyle: { fontFamily: FONT, color: '#6b6b6b' },
+    categoryAxis: AXIS, valueAxis: AXIS, timeAxis: AXIS, logAxis: AXIS,
+    legend: { textStyle: { color: '#404040', fontFamily: FONT } },
+    title: { textStyle: { color: '#121212', fontFamily: FONT }, subtextStyle: { color: '#9a9a9a' } },
+    tooltip: { backgroundColor: '#ffffff', borderColor: '#dcdcdc', borderWidth: 1,
+               textStyle: { color: '#121212', fontFamily: FONT },
+               extraCssText: 'box-shadow:0 4px 14px rgba(0,0,0,.10)' },
+    toolbox: { iconStyle: { borderColor: '#9a9a9a' } },
+    dataZoom: { borderColor: '#c9c9c9', fillerColor: 'rgba(0,107,166,0.08)',
+                handleStyle: { color: '#006ba6' }, textStyle: { color: '#9a9a9a' } },
+    visualMap: { textStyle: { color: '#6b6b6b' } },
+    // mark specs（源自 dataviz skill）：2px 细线 + 8px 实心点标记；点/柱段/饼段一律以
+    // 2px 纸面白描边做分隔（surface gap/ring）——重叠与堆叠靠白缝区分，不靠深色描边
+    line: { symbol: 'circle', symbolSize: 8, lineStyle: { width: 2 },
+            itemStyle: { borderColor: '#ffffff', borderWidth: 2 } },
+    bar: { itemStyle: { borderColor: '#ffffff', borderWidth: 2 } },
+    pie: { itemStyle: { borderColor: '#ffffff', borderWidth: 2 } },
+    scatter: { itemStyle: { borderColor: '#ffffff', borderWidth: 2 } },
+  });
+}
+
+// mark specs 兜底（布局属性主题不生效，setOption 前补；option 已显式设置的一律不碰）
+const LINE_SYMBOL_MAX = 50;   // 折线超过 50 点不画点标记（hover 强调时仍显示）
+// 数值渐变单色 ramp（数据蓝同色相浅→深，OKLCH 等距校验过）：ECharts visualMap
+// 默认色带是彩虹系，违反「数值 = 单色相亮度渐变」纪律，未显式设 inRange 时以此兜底
+const SEQ_RAMP = ['#d5ebfe', '#91c1e8', '#5196ca', '#016ca7', '#034c77'];
+function applyMarkSpecs(option) {
+  const list = Array.isArray(option.series) ? option.series : (option.series ? [option.series] : []);
+  list.forEach(s => {
+    if (s.type === 'bar' && s.barMaxWidth == null) s.barMaxWidth = 24;   // 柱不填满槽位，留呼吸感
+    if (s.type === 'line') {
+      if (s.showSymbol == null && (s.data || []).length > LINE_SYMBOL_MAX) s.showSymbol = false;
+      if (s.areaStyle && typeof s.areaStyle === 'object' && s.areaStyle.opacity == null)
+        s.areaStyle.opacity = 0.12;   // 面积是洗色不是色块，不得盖住网格
+    }
+  });
+  const vms = Array.isArray(option.visualMap) ? option.visualMap : (option.visualMap ? [option.visualMap] : []);
+  vms.forEach(v => { if (v.inRange == null) v.inRange = { color: SEQ_RAMP }; });
+  return option;
+}
+
+async function renderCharts(chartJobs) {
+  if (!chartJobs.length) return;
+  const echarts = await loadLibrary('echarts');
+  if (!echarts) {
+    chartJobs.forEach(ch => {
+      const chart = $(ch.id);
+      if (!chart) return;
+      chart.style.height = 'auto';
+      const notice = document.createElement('p');
+      notice.setAttribute('role', 'status');
+      notice.textContent = copy.chartUnavailable;
+      chart.appendChild(notice);
+    });
+    return;
+  }
+  registerChartTheme(echarts);
+  const instances = chartJobs.map(ch => {
+    const el = document.getElementById(ch.id);
+    if (!el || !ch.option) return null;
+    const inst = echarts.init(el, 'economist', { locale: isEnglish ? 'EN' : 'ZH' });
+    inst.setOption(applyMarkSpecs(ch.option));
+    return inst;
+  }).filter(Boolean);
+  window.addEventListener('resize', () => instances.forEach(i => i.resize()));
+}
+
+/* ---------- Grid.js 渲染（>20 行交互表） ---------- */
+async function renderGrids(gridJobs) {
+  if (!gridJobs.length) return;
+  loadGridStyles();
+  const gridjs = await loadLibrary('gridjs');
+  if (!gridjs) {
+    gridJobs.forEach(j => { $(j.gid).outerHTML = staticTableHtml(j.t, j.numCols); });
+    return;
+  }
+  gridJobs.forEach(j => {
+    new gridjs.Grid({
+      // 数字列：解析值排序 + data-num 对齐钩子；attributes 禁注 class/style（会覆盖 autoWidth 列宽）
+      columns: (j.t.columns || []).map((c, ci) => (j.numCols[ci]
+        ? { name: c, sort: { compare: numCompare }, attributes: { 'data-num': '' } }
+        : { name: c })),
+      data: j.t.rows || [],
+      sort: true,
+      search: true,
+      pagination: { limit: 15, summary: true },   // 阈值 21 行起步，恒有 ≥2 页，分页不空转
+      language: GRID_LANG,
+    }).render(document.getElementById(j.gid));
+  });
+}
+/* ---------- 初始化报告 ---------- */
+function initReport() {
+  if (!D?.meta) {
+    const notice = document.createElement('p');
+    notice.textContent = '报告数据注入失败：请用 render_report.py 生成报告。';
+    document.body.replaceChildren(notice);
+    return;
+  }
+  const sections = D.sections || [];
+  localizePage();
+  renderHeader();
+  renderFindings();
+  renderBackground();
+  renderOverview();
+  const { chartJobs, gridJobs } = renderAnalysis(sections);
+  renderConclusions(sections.length);
+  renderAppendix();
+  renderContents(sections);
+  $('btn-export-pdf').addEventListener('click', () => window.print());
+  renderCharts(chartJobs);
+  renderGrids(gridJobs);
+}
+
+initReport();
 </script>
 </body>
 </html>

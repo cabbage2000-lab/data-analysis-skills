@@ -1,12 +1,15 @@
 # Changelog
 
 All notable changes to the `data-analysis-skills` project are documented here.
-Version numbers align with the requirements document (`requirements/data-analysis-skills-需求文档-v0.4.md`).
+See the [versioning guide](docs/versioning.md) for the four release metadata fields.
 Entries below v0.18 keep the names in use at the time (`data-analysis-skill`, and `data-analysis` before v0.14) — they are historical records, not current paths.
 
 ## [Unreleased]
 
 - Made English the default repository README and kept the Simplified Chinese version in `README.zh-CN.md`.
+- Made the SkillHub installation instructions repeatable and corrected the Codex project-level path.
+- Added a report renderer with safe JSON serialization, English report controls, and finite CDN fallback.
+- Added public synthetic smoke fixtures, configurable eval paths, and an architecture diagram. Clarified the report confirmation rules and rebuilt the public example.
 
 ### Planned
 - **Stock market template `stock.md`** (#11, design approved 2026-06-10) — individual stock OHLCV + valuation, deferred to v0.19 by the v0.18 release
