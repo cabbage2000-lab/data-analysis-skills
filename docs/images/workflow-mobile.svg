@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="360" height="528" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 528" role="img" aria-labelledby="workflow-mobile-title workflow-mobile-desc" id="workflow-mobile-root">
+  <title id="workflow-mobile-title">Two ways to analyze the same sales file</title>
+  <desc id="workflow-mobile-desc">With sales.csv, a Q1 review produces an interactive HTML report showing 40% growth from January to March, while a question about average monthly revenue gets an answer of 6,000 in chat.</desc>
+  <defs>
+    <style>
+      #workflow-mobile-root { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif; }
+      #workflow-mobile-root text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif; fill: #191919; font-size: 16px; }
+      #workflow-mobile-root .step { font-size: 15px; font-weight: 600; fill: #087842; }
+      #workflow-mobile-root .label { font-size: 17px; font-weight: 600; }
+      #workflow-mobile-root .question { font-size: 17px; font-weight: 600; }
+      #workflow-mobile-root .sub { font-size: 15px; fill: #606060; }
+      #workflow-mobile-root .value { font-weight: 600; font-variant-numeric: tabular-nums; }
+      #workflow-mobile-root .metric { font-size: 26px; font-weight: 650; }
+      #workflow-mobile-root .green { fill: #087842; }
+    </style>
+    <marker id="workflow-mobile-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#606060"/></marker>
+    <marker id="workflow-mobile-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#07c05f"/></marker>
+    <marker id="workflow-mobile-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#606060"/></marker>
+  </defs>
+  <rect width="100%" height="100%" rx="8" fill="#f9f9f9"/>
+  <g fill="none" stroke="#606060" stroke-width="1.6" aria-hidden="true">
+    <path d="M180 204V220" marker-end="url(#workflow-mobile-arrow)"/>
+    <path d="M180 404V420" marker-end="url(#workflow-mobile-arrow)"/>
+  </g>
+  <g>
+    <rect x="16" y="16" width="328" height="100" rx="8" fill="#ffffff" stroke="#dedede"/>
+    <g transform="translate(32 28)" aria-hidden="true">
+      <path d="M4 1h11l6 6v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2Z" fill="#07c05f"/>
+      <path d="M15 1v6h6" fill="#abedc9"/>
+      <path d="M6 10h11v9H6z M6 14.5h11 M10 10v9" stroke="#ffffff" stroke-width="1.3" fill="none"/>
+    </g>
+    <text x="68" y="46" class="label">sales.csv</text>
+    <text x="328" y="45" class="sub" text-anchor="end">Revenue · both stores</text>
+    <path d="M16 64H344 M124 76V104 M236 76V104" stroke="#e7e7e7"/>
+    <text x="28" y="96" class="sub">Jan</text>
+    <text x="112" y="96" class="value" text-anchor="end">5,000</text>
+    <text x="140" y="96" class="sub">Feb</text>
+    <text x="224" y="96" class="value" text-anchor="end">6,000</text>
+    <text x="248" y="96" class="sub">Mar</text>
+    <text x="332" y="96" class="value" text-anchor="end">7,000</text>
+  </g>
+  <g>
+    <text x="180" y="154" class="question" text-anchor="middle">“Review our Q1 revenue.”</text>
+    <text x="180" y="178" class="sub" text-anchor="middle">Confirm the goal, clean the data,</text>
+    <text x="180" y="197" class="sub" text-anchor="middle">and apply industry metrics.</text>
+  </g>
+  <g>
+    <rect x="16" y="224" width="328" height="88" rx="8" fill="#f3fcf6" stroke="#07c05f"/>
+    <text x="36" y="255" class="label">Interactive HTML report</text>
+    <text x="36" y="292" class="metric green">+40%</text>
+    <text x="124" y="289" class="sub">Mar vs. Jan</text>
+    <g transform="translate(280 240)" aria-hidden="true">
+      <rect x="0" y="16" width="12" height="40" rx="2" fill="#a2e9bf"/>
+      <rect x="16" y="8" width="12" height="48" rx="2" fill="#65d79a"/>
+      <rect x="32" y="0" width="12" height="56" rx="2" fill="#07c05f"/>
+    </g>
+  </g>
+  <g>
+    <text x="180" y="354" class="question" text-anchor="middle">“Average monthly revenue?”</text>
+    <text x="180" y="378" class="sub" text-anchor="middle">Sum both stores’ sales by month,</text>
+    <text x="180" y="397" class="sub" text-anchor="middle">then average the three totals.</text>
+  </g>
+  <g>
+    <rect x="16" y="424" width="328" height="88" rx="8" fill="#ffffff" stroke="#dedede"/>
+    <text x="36" y="455" class="label">Answer in chat</text>
+    <text x="36" y="492" class="metric">6,000</text>
+    <text x="124" y="489" class="sub">per month</text>
+    <g transform="translate(276 440)" aria-hidden="true" fill="#606060">
+      <path d="M10 6h32a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8H24L11 52V42h-1a8 8 0 0 1-8-8V14a8 8 0 0 1 8-8Z" fill="#f9f9f9" stroke="#858585" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="16" cy="24" r="2.5"/><circle cx="26" cy="24" r="2.5"/><circle cx="36" cy="24" r="2.5"/>
+    </g>
+  </g>
+</svg>

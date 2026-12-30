@@ -1,14 +1,21 @@
 # data-analysis-skills：把数据文件变成会讲故事的分析报告
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-![status](https://img.shields.io/badge/status-v0.18-blue)
+[![版本 v0.19.0](https://img.shields.io/badge/release-v0.19.0-blue)](https://github.com/cabbage2000-lab/data-analysis-skills/releases/tag/v0.19.0)
 ![host](https://img.shields.io/badge/host-Claude%20Code%20%7C%20Codex%20%7C%20WorkBuddy-grey)
 
 [English](README.md) | **简体中文**
 
-这是一个用于数据分析的 **Agent Skill**——同一套包能装进 [Claude Code](https://claude.com/claude-code)、[Codex CLI](https://developers.openai.com/codex/cli)、WorkBuddy 等多种编程智能体，不绑定单一工具。把数据文件（CSV / Excel / JSON / TSV）丢给它，说一句「帮我分析」，它会像一位懂你行业的数据分析师那样工作：先和你确认业务背景，再完成清洗与分析，最后交付一份**单文件 HTML 交互式报告**——不是孤立的图表和数字，而是有洞察、有结论、能直接拿去汇报的数据故事。
+把 CSV、Excel、JSON 或 TSV 文件交给 [Claude Code](https://claude.com/claude-code)、[Codex CLI](https://developers.openai.com/codex/cli) 或 WorkBuddy。这个 **Agent Skill** 可以按行业分析数据，生成一份**单文件 HTML 交互式报告**。只想算一个指标时，直接在对话里就能得到答案。
 
-**先看效果**：用浏览器打开 [`examples/sample_report.html`](examples/sample_report.html)——一份真实生成的 SaaS 经营分析报告（36 个月订阅数据，测试数据非真实客户）。需联网，图表库经 CDN 加载。
+<picture>
+  <source media="(max-width: 640px)" srcset="docs/images/workflow-mobile-zh-CN.svg">
+  <img src="docs/images/workflow-zh-CN.svg" alt="用 sales.csv 做一季度经营复盘，交互式 HTML 报告显示 3 月收入比 1 月增长 40%。只问月均收入，对话中直接得到 6,000。">
+</picture>
+
+用这份[销售示例数据](examples/smoke/sales.csv)试试图中的两种问法。
+
+想看完整报告，可以下载 [SaaS 经营分析示例](examples/sample_report.html)，用浏览器打开。报告使用 36 个月的模拟订阅数据，需联网从 CDN 加载图表库。
 
 ---
 
@@ -107,7 +114,7 @@ codex plugin marketplace add cabbage2000-lab/data-analysis-skills
 codex plugin add data-analysis-skills@data-analysis-marketplace
 ```
 
-在 WorkBuddy 直接安装技能用方式 A。需要在专家市场分发时，按 [WorkBuddy 专家包构建说明](packaging/workbuddy/RELEASE.md) 生成「数据分析报告助手」ZIP。
+在 WorkBuddy 直接安装技能用方式 A。需要在专家市场分发时，可以[下载「数据分析报告助手」专家包](https://github.com/cabbage2000-lab/data-analysis-skills/releases/download/v0.19.0/cabbage-lab-data-analysis-expert-v0.19.0.zip)，也可以[从源码构建](packaging/workbuddy/RELEASE.md)。
 
 方式 A 与方式 B 装的是同一套 skill，**别两种都装**——会出现两份、触发时重复。插件形态只改变它在宿主里的显示方式，不改变分析行为。
 

@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>产品功能流程图 · data-analysis-skills</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      color-scheme: light;
+      --paper: #fff;
+      --paper-2: #f9f9f9;
+      --ink: #191919;
+      --muted: #606060;
+      --line: #858585;
+      --rule: #e7e7e7;
+      --accent: #07c05f;
+      --accent-tint: #e9f8ec;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+                   "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.5 var(--font-sans); }
+    .frame { width: 100%; max-width: 1280px; min-width: 0; margin: 0 auto; }
+    header { margin: 0 40px; padding: 28px 0 20px; border-bottom: 1px solid var(--rule);
+             display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+    .product { margin: 0 0 8px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .product::before { content: ""; width: 16px; height: 16px; background: var(--accent);
+                       clip-path: polygon(0 56%,25% 56%,25% 100%,38% 100%,38% 0,63% 0,63% 100%,75% 100%,75% 30%,100% 30%,100% 100%,0 100%); }
+    .version { color: var(--muted); font-size: 12px; font-weight: 400; }
+    h1 { margin: 0; font-size: 24px; font-weight: 600; line-height: 32px; }
+    .hosts { color: var(--muted); font-size: 13px; margin: 0 0 4px; word-spacing: 1px; }
+    .diagram-container { width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+    .diagram-container:focus-visible { outline: 2px solid var(--muted); outline-offset: -2px; }
+    .track { position: relative; min-width: 1280px; }
+    svg { width: 100%; min-width: 1280px; display: block; font-family: var(--font-sans); }
+    svg text { fill: var(--ink); font-size: 14px; }
+    svg .heading { font-size: 16px; font-weight: 600; }
+    svg .note { fill: var(--muted); font-size: 14px; }
+    svg .category { fill: var(--muted); font-size: 13px; font-weight: 600; }
+    svg .tag { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    svg .key { font-size: 12px; font-weight: 500; fill: var(--muted); }
+    svg .branch { font-size: 12px; font-weight: 500; }
+    svg .icon { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+    .hint { display: none; }
+    @media screen and (max-width: 1279px) {
+      header { margin: 0 24px; padding: 20px 0 16px; }
+      .hint { display: block; margin: 12px 24px 0; color: var(--muted); font-size: 12px; }
+    }
+    @media screen and (max-width: 700px) {
+      header { display: block; margin: 0 16px; }
+      .hosts { margin: 8px 0 0; font-size: 12px; }
+      .hint { margin: 12px 16px 0; }
+      .diagram-container { scroll-snap-type: x proximity; }
+      .diagram-container:focus-visible { scroll-snap-type: none; }
+      .stop { position: absolute; top: 0; width: 320px; height: 100%; pointer-events: none;
+              scroll-snap-align: center; }
+      .stop:first-child { left: 40px; }
+      .stop:nth-child(2) { left: 480px; }
+      .stop:nth-child(3) { left: 920px; }
+    }
+    @page { size: A4 landscape; margin: 10mm; }
+    @media print {
+      .diagram-container { overflow: visible; }
+      .track, svg { min-width: 0; }
+      header { padding: 0 0 12px; margin: 0 3.125%; }
+      body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <main class="frame">
+    <header>
+      <div>
+        <p class="product" lang="en">data-analysis-skills <span class="version">v0.19.0</span></p>
+        <h1>数据分析产品功能流程图</h1>
+      </div>
+      <p class="hosts" lang="en">Claude Code　·　Codex CLI　·　WorkBuddy</p>
+    </header>
+    <p class="hint" id="scroll-hint">左右滑动或按方向键查看完整流程。</p>
+    <div class="diagram-container" tabindex="0" role="region" aria-label="数据分析流程" aria-describedby="scroll-hint">
+      <div class="track">
+        <span class="stop" aria-hidden="true"></span>
+        <span class="stop" aria-hidden="true"></span>
+        <span class="stop" aria-hidden="true"></span>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" role="img" aria-labelledby="product-flow-title product-flow-desc">
+          <title id="product-flow-title">数据分析产品功能流程图</title>
+          <desc id="product-flow-desc">提交数据后，单项统计直接返回结果，完整分析则先确认需求并清洗数据，数据不可用时提供质量诊断，可用时按行业口径转换数据、分析并交付交互式 HTML 报告。</desc>
+          <defs>
+            <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="#606060"/>
+            </marker>
+            <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="#07c05f"/>
+            </marker>
+            <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="#606060"/>
+            </marker>
+          </defs>
+          <rect width="100%" height="100%" fill="#ffffff"/>
+
+          <g aria-hidden="true">
+            <text class="category" x="48" y="44">任务分流</text>
+            <text class="category" x="488" y="44">数据准备</text>
+            <text class="category" x="928" y="44">分析与交付</text>
+            <path d="M116 40H352 M556 40H792 M1008 40H1232" stroke="#e7e7e7" fill="none"/>
+          </g>
+
+          <!-- 每一列自上而下。继续分析的分支从菱形右侧进入下一列。 -->
+          <g fill="none" stroke="#606060" stroke-width="1.5">
+            <line x1="200" y1="200" x2="200" y2="264" marker-end="url(#arrow)"/>
+            <line x1="200" y1="424" x2="200" y2="488" marker-end="url(#arrow)"/>
+            <path d="M352 344 H412 Q420 344 420 336 V144 Q420 136 428 136 H488" marker-end="url(#arrow)"/>
+            <line x1="640" y1="200" x2="640" y2="264" marker-end="url(#arrow)"/>
+            <line x1="640" y1="424" x2="640" y2="488" marker-end="url(#arrow)"/>
+            <path d="M792 344 H852 Q860 344 860 336 V144 Q860 136 868 136 H928" marker-end="url(#arrow)"/>
+            <line x1="1080" y1="200" x2="1080" y2="280" marker-end="url(#arrow)"/>
+            <line x1="1080" y1="408" x2="1080" y2="488" marker-end="url(#arrow)"/>
+          </g>
+          <g text-anchor="middle">
+            <rect x="444" y="112" width="28" height="16" rx="2" fill="#ffffff"/>
+            <text class="branch" x="458" y="124">是</text>
+            <rect x="208" y="448" width="96" height="16" rx="2" fill="#ffffff"/>
+            <text class="branch" x="256" y="460">否，只算一项</text>
+            <rect x="884" y="112" width="28" height="16" rx="2" fill="#ffffff"/>
+            <text class="branch" x="898" y="124">是</text>
+            <rect x="648" y="448" width="108" height="16" rx="2" fill="#ffffff"/>
+            <text class="branch" x="702" y="460">否，数据不可用</text>
+          </g>
+
+          <!-- 提交问题和单项统计 -->
+          <g text-anchor="middle">
+            <rect x="48" y="72" width="304" height="128" rx="20" fill="#f9f9f9" stroke="#858585"/>
+            <g class="icon" transform="translate(188 88)" aria-hidden="true">
+              <rect x="2" y="3" width="20" height="18" rx="3"/>
+              <path d="M2 9H22 M2 15H22 M9 9V21"/>
+            </g>
+            <text class="heading" x="200" y="136">提供数据，提出问题</text>
+            <text class="note" x="200" y="160">CSV、Excel、JSON、TSV 或粘贴的表格</text>
+            <text class="note" x="200" y="180">可同时提交多个文件或工作表</text>
+
+            <polygon points="200,264 352,344 200,424 48,344" fill="#fff" stroke="#858585" stroke-linejoin="round"/>
+            <text class="heading" x="200" y="340">需要整体分析或报告吗？</text>
+            <text class="note" x="200" y="364">不确定时走完整流程</text>
+
+            <rect x="48" y="488" width="304" height="128" rx="20" fill="#f9f9f9" stroke="#858585"/>
+            <g class="icon" transform="translate(188 504)" aria-hidden="true">
+              <path d="M5 3H19Q22 3 22 6V15Q22 18 19 18H10L5 22V18Q2 18 2 15V6Q2 3 5 3Z M7 9H17 M7 13H13"/>
+            </g>
+            <text class="heading" x="200" y="552">直接回复统计结果</text>
+            <text class="note" x="200" y="576">例如计算相关系数或检验显著性</text>
+            <text class="note" x="200" y="596">说明适用条件与局限，无需确认行业</text>
+          </g>
+
+          <!-- 完整分析的前两阶段 -->
+          <g text-anchor="middle">
+            <rect x="488" y="72" width="304" height="128" rx="6" fill="#fff" stroke="#858585"/>
+            <rect x="504" y="88" width="32" height="24" rx="4" fill="#f3f3f3"/>
+            <text class="tag" x="520" y="104">01</text>
+            <text class="heading" x="640" y="106">接入数据，确认需求</text>
+            <text class="note" x="640" y="136">列出全部数据源，核对行业、目标和受众</text>
+            <text class="note" x="640" y="158">确认指标口径及多源关联方式</text>
+            <text class="note" x="640" y="180">信息齐全直接继续，缺项先询问并等回复</text>
+
+            <polygon points="640,264 792,344 640,424 488,344" fill="#fff" stroke="#858585" stroke-linejoin="round"/>
+            <text class="tag" x="640" y="320">02　数据清洗</text>
+            <text class="heading" x="640" y="348">清洗后能支持分析吗？</text>
+            <text class="note" x="640" y="372">去重，处理缺失与异常</text>
+
+            <rect x="488" y="488" width="304" height="128" rx="20" fill="#f9f9f9" stroke="#858585"/>
+            <g class="icon" transform="translate(628 504)" aria-hidden="true">
+              <path d="M4 21V4Q4 2 6 2H15L20 7V11 M15 2V7H20 M4 21H10 M8 8H11 M8 12H10"/>
+              <circle cx="16" cy="16" r="4.5"/>
+              <path d="M19.5 19.5L23 23"/>
+            </g>
+            <text class="heading" x="640" y="552">交付数据质量诊断</text>
+            <text class="note" x="640" y="576">指出关键字段缺失等问题，给出修复建议</text>
+            <text class="note" x="640" y="596">到此结束，暂不输出业务结论</text>
+          </g>
+
+          <!-- 转换、分析和交付 -->
+          <g text-anchor="middle">
+            <rect x="928" y="72" width="304" height="128" rx="6" fill="#fff" stroke="#858585"/>
+            <rect x="944" y="88" width="32" height="24" rx="4" fill="#f3f3f3"/>
+            <text class="tag" x="960" y="104">03</text>
+            <text class="heading" x="1080" y="106">转换数据，计算指标</text>
+            <text class="note" x="1080" y="136">使用 13 个行业模板之一或通用模板</text>
+            <text class="note" x="1080" y="158">按行业口径汇总数据、计算指标</text>
+            <text class="note" x="1080" y="180">缺少必要字段时跳过相应指标并说明</text>
+
+            <rect x="928" y="280" width="304" height="128" rx="6" fill="#fff" stroke="#858585"/>
+            <rect x="944" y="296" width="32" height="24" rx="4" fill="#f3f3f3"/>
+            <text class="tag" x="960" y="312">04</text>
+            <text class="heading" x="1080" y="314">围绕业务问题分析</text>
+            <text class="note" x="1080" y="344">先看分布、异常和相关性</text>
+            <text class="note" x="1080" y="366">按需选择 A/B 检验或因果推断</text>
+            <text class="note" x="1080" y="388">也可做时间序列预测或机器学习建模</text>
+
+            <rect x="928" y="488" width="304" height="128" rx="20" fill="#e9f8ec" stroke="#07c05f" stroke-width="1.5"/>
+            <rect x="944" y="504" width="32" height="24" rx="4" fill="#fff"/>
+            <text class="tag" x="960" y="520">05</text>
+            <g class="icon" transform="translate(1068 504)" aria-hidden="true">
+              <rect x="3" y="2" width="18" height="20" rx="2"/>
+              <path d="M7 7H17 M8 17V14 M12 17V10 M16 17V12"/>
+            </g>
+            <text class="heading" x="1080" y="552">交付单文件 HTML 报告</text>
+            <text class="note" x="1080" y="576">先看 3–5 条核心发现，再看交互图表</text>
+            <text class="note" x="1080" y="596">六段式报告包含行动建议和数据处理记录</text>
+          </g>
+
+          <g aria-hidden="true">
+            <line x1="40" y1="660" x2="1240" y2="660" stroke="#e7e7e7"/>
+            <rect x="48" y="684" width="28" height="16" rx="8" fill="#f9f9f9" stroke="#858585"/>
+            <text class="key" x="84" y="696">起点或结果</text>
+            <rect x="164" y="684" width="28" height="16" rx="3" fill="#fff" stroke="#858585"/>
+            <text class="key" x="200" y="696">处理步骤</text>
+            <polygon points="284,684 300,692 284,700 268,692" fill="#fff" stroke="#858585"/>
+            <text class="key" x="308" y="696">判断条件</text>
+            <text class="key" x="640" y="696" text-anchor="middle">关键信息无法确认时，声明假设并做探索性分析。</text>
+            <text class="key" x="1080" y="696" text-anchor="middle">统计检验报告 p 值和置信区间，相关性不代表因果。</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

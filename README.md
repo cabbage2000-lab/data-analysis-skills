@@ -1,14 +1,21 @@
 # data-analysis-skills: Turn data files into analysis reports that tell a story
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-![status](https://img.shields.io/badge/status-v0.18-blue)
+[![Release v0.19.0](https://img.shields.io/badge/release-v0.19.0-blue)](https://github.com/cabbage2000-lab/data-analysis-skills/releases/tag/v0.19.0)
 ![host](https://img.shields.io/badge/host-Claude%20Code%20%7C%20Codex%20%7C%20WorkBuddy-grey)
 
 **English** | [简体中文](README.zh-CN.md)
 
-This is an **Agent Skill** for data analysis — one package installs into [Claude Code](https://claude.com/claude-code), the [Codex CLI](https://developers.openai.com/codex/cli), WorkBuddy and other coding agents, instead of being tied to any single one. Hand it a data file (CSV / Excel / JSON / TSV), say "analyze this", and it works like a data analyst who knows your industry: it first confirms the business context with you, then cleans and analyzes the data, and finally delivers a **single-file interactive HTML report** — not isolated charts and numbers, but a data story with insights and conclusions you can take straight into a meeting.
+Use this **Agent Skill** in [Claude Code](https://claude.com/claude-code), [Codex CLI](https://developers.openai.com/codex/cli), or WorkBuddy. Share a CSV, Excel, JSON, or TSV file to get a **single-file interactive HTML report** tailored to your industry or a direct answer to a statistical question.
 
-**See it first**: open [`examples/sample_report.html`](examples/sample_report.html) in your browser — a real generated SaaS business review (36 months of subscription data; test data, not a real customer's). Internet access required, since chart libraries load from CDN.
+<picture>
+  <source media="(max-width: 640px)" srcset="docs/images/workflow-mobile.svg">
+  <img src="docs/images/workflow.svg" alt="A Q1 review of sales.csv produces an interactive HTML report showing 40% revenue growth from January to March. Ask for average monthly revenue and you get 6,000 in chat.">
+</picture>
+
+Try either prompt with [the sample sales data](examples/smoke/sales.csv).
+
+To see a full report, download the [sample SaaS report](examples/sample_report.html) and open it in a browser. It uses 36 months of synthetic subscription data and needs an internet connection to load chart libraries from a CDN.
 
 ---
 
@@ -108,7 +115,7 @@ codex plugin marketplace add cabbage2000-lab/data-analysis-skills
 codex plugin add data-analysis-skills@data-analysis-marketplace
 ```
 
-For direct skill installation in WorkBuddy, use Route A. For the Expert Market, see the [WorkBuddy Expert packaging guide](packaging/workbuddy/RELEASE.md) to build the “Data Analysis Report Assistant” ZIP.
+For direct skill installation in WorkBuddy, use Route A. For the Expert Market, [download the Data Analysis Report Assistant ZIP](https://github.com/cabbage2000-lab/data-analysis-skills/releases/download/v0.19.0/cabbage-lab-data-analysis-expert-v0.19.0.zip) or [build it from source](packaging/workbuddy/RELEASE.md).
 
 Routes A and B install the same skill — **don't do both**, or you end up with two copies. The plugin form only changes how the host displays it; the analysis behavior is identical.
 

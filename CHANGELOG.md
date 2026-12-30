@@ -6,20 +6,33 @@ Entries below v0.18 keep the names in use at the time (`data-analysis-skill`, an
 
 ## [Unreleased]
 
-- Added five specialist templates for stock prices, portfolio analysis and credit operations, manufacturing, logistics, and healthcare operations. The skill now selects among 13 specialist templates and a general fallback based on the question and the business records provided.
-- Added six reproducible scenarios (T15–T20) with synthetic CSV files in `examples/smoke/`. The WorkBuddy regression suite checks that every registered industry template ships unchanged.
-- Made English the default repository README and kept the Simplified Chinese version in `README.zh-CN.md`.
-- Corrected the Codex project-level path and documented three installation routes.
-- Moved the skill version to `metadata.version` and updated the WorkBuddy packager to read it.
-- Added a report renderer with safe JSON serialization, English report controls, and finite CDN fallback.
-- Added public synthetic smoke fixtures, configurable eval paths, and an architecture diagram. Clarified the report confirmation rules and rebuilt the public example.
-- Added a reproducible WorkBuddy Expert ZIP with bilingual market metadata and the bundled data-analysis skill. See the [packaging guide](packaging/workbuddy/RELEASE.md).
-
 ### Planned
 - **Catering / F&B template** — pending user demand confirmation
 - **Government / public sector template** — pending user demand confirmation
 - **Method modules** (`references/`) enhancement — anomaly detection, NLP sentiment (§2.4 roadmap)
 
+---
+
+## v0.19.0 — 2026-12-30
+
+### feat
+- Added five specialist templates covering stock prices, portfolio and credit analysis, manufacturing, logistics, and healthcare operations. The skill now chooses from 13 specialist templates and a general fallback.
+- Added six reproducible scenarios (T15–T20) with synthetic CSV files in `examples/smoke/`. The WorkBuddy regression suite checks that every registered industry template ships unchanged.
+- Added a reproducible WorkBuddy Expert ZIP with bilingual market metadata and the bundled skill. See the [packaging guide](packaging/workbuddy/RELEASE.md).
+- Added a report renderer with safe JSON serialization, English report controls, and bounded CDN retries.
+
+### fix
+- Validate installation targets before syncing upgrades and preserve decimal precision in reports.
+- Corrected the Codex project-level installation path.
+
+### docs
+- Made English the default README and kept [Simplified Chinese](README.zh-CN.md). Both now illustrate the report and single-question workflows with [sample sales data](examples/smoke/sales.csv).
+- Documented three installation routes, added an [architecture diagram](docs/architecture.md), clarified when the skill asks for confirmation, and rebuilt the [sample report](examples/sample_report.html).
+- Recorded [host test coverage](docs/跨宿主验收清单.md). The new scenarios passed targeted checks. Full T1–T20 coverage across all three hosts is pending.
+
+### refactor
+- Moved the skill version to `metadata.version` and updated the WorkBuddy packager to read it.
+- Made eval data paths configurable and added public synthetic fixtures.
 
 ---
 

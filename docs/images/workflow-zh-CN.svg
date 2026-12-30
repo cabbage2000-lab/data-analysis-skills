@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="912" height="308" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 912 308" role="img" aria-labelledby="workflow-zh-CN-title workflow-zh-CN-desc" id="workflow-zh-CN-root">
+  <title id="workflow-zh-CN-title">同一份销售数据的两种分析方式</title>
+  <desc id="workflow-zh-CN-desc">用 sales.csv 复盘一季度收入可生成交互式 HTML 报告，显示 3 月收入比 1 月增长 40%，单独询问月均收入可直接得到 6,000。</desc>
+  <defs>
+    <style>
+      #workflow-zh-CN-root { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif; }
+      #workflow-zh-CN-root text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif; fill: #191919; font-size: 16px; }
+      #workflow-zh-CN-root .step { font-size: 15px; font-weight: 600; fill: #087842; }
+      #workflow-zh-CN-root .label { font-size: 17px; font-weight: 600; }
+      #workflow-zh-CN-root .question { font-size: 18px; font-weight: 600; }
+      #workflow-zh-CN-root .sub { font-size: 15px; fill: #606060; }
+      #workflow-zh-CN-root .value { font-weight: 600; font-variant-numeric: tabular-nums; }
+      #workflow-zh-CN-root .metric { font-size: 26px; font-weight: 650; }
+      #workflow-zh-CN-root .green { fill: #087842; }
+    </style>
+    <marker id="workflow-zh-CN-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#606060"/></marker>
+    <marker id="workflow-zh-CN-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#07c05f"/></marker>
+    <marker id="workflow-zh-CN-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#606060"/></marker>
+  </defs>
+  <rect width="100%" height="100%" rx="8" fill="#f9f9f9"/>
+  <g>
+    <rect x="24" y="20" width="32" height="28" rx="6" fill="#e9f8ec"/>
+    <text x="40" y="39" class="step" text-anchor="middle">01</text>
+    <text x="68" y="40" class="label">提供数据文件</text>
+  </g>
+  <g>
+    <rect x="268" y="20" width="32" height="28" rx="6" fill="#e9f8ec"/>
+    <text x="284" y="39" class="step" text-anchor="middle">02</text>
+    <text x="312" y="40" class="label">说出分析需求</text>
+  </g>
+  <g>
+    <rect x="600" y="20" width="32" height="28" rx="6" fill="#e9f8ec"/>
+    <text x="616" y="39" class="step" text-anchor="middle">03</text>
+    <text x="644" y="40" class="label">查看结果</text>
+  </g>
+  <g fill="none" stroke="#606060" stroke-width="1.6" aria-hidden="true">
+    <path d="M224 140H236Q244 140 244 132V124Q244 116 252 116H264" marker-end="url(#workflow-zh-CN-arrow)"/>
+    <path d="M224 212H236Q244 212 244 220V228Q244 236 252 236H264" marker-end="url(#workflow-zh-CN-arrow)"/>
+    <path d="M556 116H596" marker-end="url(#workflow-zh-CN-arrow)"/>
+    <path d="M556 236H596" marker-end="url(#workflow-zh-CN-arrow)"/>
+  </g>
+  <g>
+    <rect x="24" y="68" width="200" height="216" rx="8" fill="#ffffff" stroke="#dedede"/>
+    <g transform="translate(44 80)" aria-hidden="true">
+      <path d="M4 1h11l6 6v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2Z" fill="#07c05f"/>
+      <path d="M15 1v6h6" fill="#abedc9"/>
+      <path d="M6 10h11v9H6z M6 14.5h11 M10 10v9" stroke="#ffffff" stroke-width="1.3" fill="none"/>
+    </g>
+    <text x="80" y="98" class="label">sales.csv</text>
+    <path d="M24 116H224 M44 156H204 M44 196H204 M44 236H204" stroke="#e7e7e7"/>
+    <text x="44" y="141" class="sub">月份</text>
+    <text x="204" y="141" class="sub" text-anchor="end">收入合计</text>
+    <text x="44" y="182">1 月</text>
+    <text x="204" y="182" class="value" text-anchor="end">5,000</text>
+    <text x="44" y="222">2 月</text>
+    <text x="204" y="222" class="value" text-anchor="end">6,000</text>
+    <text x="44" y="262">3 月</text>
+    <text x="204" y="262" class="value" text-anchor="end">7,000</text>
+  </g>
+  <g>
+    <rect x="268" y="68" width="288" height="96" rx="6" fill="#ffffff" stroke="#dedede"/>
+    <text x="288" y="108" class="question">“帮我复盘一季度的收入”</text>
+    <text x="288" y="138" class="sub">确认目标，清洗数据，按行业分析</text>
+  </g>
+  <g>
+    <rect x="600" y="68" width="288" height="96" rx="8" fill="#f3fcf6" stroke="#07c05f"/>
+    <text x="620" y="103" class="label">交互式 HTML 报告</text>
+    <text x="620" y="143" class="metric green">+40%</text>
+    <text x="708" y="140" class="sub">3 月对比 1 月</text>
+    <g transform="translate(824 88)" aria-hidden="true">
+      <rect x="0" y="16" width="12" height="40" rx="2" fill="#a2e9bf"/>
+      <rect x="16" y="8" width="12" height="48" rx="2" fill="#65d79a"/>
+      <rect x="32" y="0" width="12" height="56" rx="2" fill="#07c05f"/>
+    </g>
+  </g>
+  <g>
+    <rect x="268" y="188" width="288" height="96" rx="6" fill="#ffffff" stroke="#dedede"/>
+    <text x="288" y="228" class="question">“平均每月收入是多少？”</text>
+    <text x="288" y="258" class="sub">先汇总两家店的月收入，再取平均值</text>
+  </g>
+  <g>
+    <rect x="600" y="188" width="288" height="96" rx="8" fill="#ffffff" stroke="#dedede"/>
+    <text x="620" y="223" class="label">在对话中直接答复</text>
+    <text x="620" y="263" class="metric">6,000</text>
+    <text x="708" y="260" class="sub">月均收入</text>
+    <g transform="translate(820 208)" aria-hidden="true" fill="#606060">
+      <path d="M10 6h32a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8H24L11 52V42h-1a8 8 0 0 1-8-8V14a8 8 0 0 1 8-8Z" fill="#f9f9f9" stroke="#858585" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="16" cy="24" r="2.5"/><circle cx="26" cy="24" r="2.5"/><circle cx="36" cy="24" r="2.5"/>
+    </g>
+  </g>
+</svg>
