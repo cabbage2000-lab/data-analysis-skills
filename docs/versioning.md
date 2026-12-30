@@ -106,7 +106,7 @@ v0.18.1 (2026-08-06)
  │
  ▼
 v0.18.3 (2026-09-03)
- │  Skill 正文中文化，SkillHub 分发随 v0.18.2–v0.18.3 上线
+ │  Skill 触发说明和正文改用中文
  │
  ▼
 v0.19
@@ -142,18 +142,17 @@ v2.0.0   （远期）交互式探索阶段、多报告批量生成等架构级�
 - `CHANGELOG.md` 记录所有变更，Release notes 从中提取摘要
 - `[Unreleased]` 段作为下一版的 staging area
 
-发版前对齐以下四处版本号，并核对 SkillHub 的 frontmatter slug 与技能目录名。实际完成哪轮宿主验证，按受测版本回填[验收清单](跨宿主验收清单.md)。
+发版前对齐以下四处版本号，并核对 Skill 的 `name` 与技能目录名是否一致。实际完成哪轮宿主验证，按受测版本回填[验收清单](跨宿主验收清单.md)。
 
-- [Skill frontmatter](../skills/data-analysis-skills/SKILL.md)
+- [Skill 的 `metadata.version`](../skills/data-analysis-skills/SKILL.md)
 - [Claude Code 插件](../.claude-plugin/plugin.json)
 - [Claude Code 市场条目](../.claude-plugin/marketplace.json)
 - [Codex 插件](../.codex-plugin/plugin.json)
 
-在仓库根目录运行公开冒烟检查。需要准备 SkillHub 分发时，用同一份技能目录做打包预检。
+在仓库根目录运行公开冒烟检查。
 
 ```bash
 python3 -B scripts/smoke_test.py
-skillhub --skip-self-upgrade publish --dry-run --json skills/data-analysis-skills
 ```
 
 ```bash

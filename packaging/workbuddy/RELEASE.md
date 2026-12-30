@@ -11,7 +11,7 @@ python3 -B scripts/smoke_test.py
 python3 -B packaging/workbuddy/package_expert.py dist/workbuddy
 ```
 
-生成 `dist/workbuddy/cabbage-lab-data-analysis-expert-v<版本>.zip`。版本从 Skill 的 frontmatter 读取。脚本校验技能引用、市场描述字数、头像规格及 ZIP 完整性，按参考项目的 20 MB 限值进行预检，并输出 SHA-256。
+生成 `dist/workbuddy/cabbage-lab-data-analysis-expert-v<版本>.zip`。版本从 [SKILL.md](../../skills/data-analysis-skills/SKILL.md) 的 `metadata.version` 读取。脚本校验技能引用、市场描述字数、头像规格及 ZIP 完整性，按参考项目的 20 MB 限值进行预检，并输出 SHA-256。
 
 ## 平台验收
 

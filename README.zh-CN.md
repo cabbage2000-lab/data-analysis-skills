@@ -32,7 +32,7 @@
 
 ## 安装
 
-四种装法任选其一。**装完要新开一个会话**才会加载——已经开着的会话看不到新 skill。
+下列三种方式**任选一种**，避免重复加载。安装完成后**新开一个会话**即可使用。
 
 ### 方式 A：把下面这段话粘给你的智能体（最省事，不用敲命令）
 
@@ -130,39 +130,13 @@ DATA_ANALYSIS_CODEX_SKILL=/your/path/data-analysis-skills bash sync-to-user.sh
 DATA_ANALYSIS_WORKBUDDY_SKILL=/your/path/data-analysis-skills bash sync-to-user.sh
 ```
 
+请填写以 `skills/data-analysis-skills` 结尾的完整路径。将项目根目录或共用的 `skills` 目录作为镜像目标会危及其他文件。脚本先检查所有目标，非空目录必须已安装此技能。指向当前源码的链接会跳过，其他符号链接请在其对应的源码目录中更新。
+
 以后想升级，`git pull` 后再跑一遍同一命令即可。
 
 > **三个宿主的 skills 目录互不读取**——Codex 与 WorkBuddy 都不读 `~/.claude/skills/`，Claude Code 也不读 `~/.codex/skills/`。几个都用就各装一份。装错位置的表现是「skill 完全不出现，且没有任何报错」。
 >
 > **只想在单个项目里用？** 把用户级路径换成项目根目录下的项目级目录：Claude Code 用 `.claude/skills/`，Codex 用 `.agents/skills/`，**WorkBuddy 用 `.codebuddy/skills/`**——注意不是 `.workbuddy/`：它的用户级目录叫 `~/.workbuddy/`，项目级目录却沿用底层 CodeBuddy 内核的 `.codebuddy/`，这一处不对称写错了 skill 就一个都不出现。
-
-### 方式 D：从 SkillHub 安装或升级
-
-[SkillHub](https://skillhub.cn) 上的包名是 `@user_6733bad6/data-analysis-skills`。保留 `--namespace user_6733bad6` 以选中这个包。下例安装到 Claude Code，需要 `skillhub` 和 `rsync`。装到其他宿主时，按上面的安装位置替换 `skills_dir`。
-
-```bash
-(
-  set -eu
-  skills_dir="$HOME/.claude/skills"
-  dest="$skills_dir/data-analysis-skills"
-  stage="$(mktemp -d)"
-  trap 'rm -rf "$stage"' EXIT
-
-  skillhub install data-analysis-skills --namespace user_6733bad6 --dir "$stage"
-  package="$stage/@user_6733bad6/data-analysis-skills"
-  if [ ! -f "$package/SKILL.md" ] || [ ! -f "$package/assets/report_template.html" ] || [ -L "$dest" ]; then
-    printf '%s\n' "Incomplete SkillHub package or symlink destination: $dest" >&2
-    exit 1
-  fi
-
-  mkdir -p "$dest"
-  rsync -a --checksum --delete "$package/" "$dest/"
-)
-```
-
-升级时重跑同一段。下载先落到临时目录，再同步到宿主可发现的技能目录。同步会清理该技能目录内已从新版移除的文件，已有的符号链接安装请通过其指向的源码更新。
-
-四种方式装的是同一套 skill，**只挑一种**，避免重复加载。
 
 ## 怎么用
 

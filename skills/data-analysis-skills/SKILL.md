@@ -1,10 +1,8 @@
 ---
 name: data-analysis-skills
 description: 当用户提供数据文件（CSV / Excel / JSON / TSV）或表格数据，想要做分析、找洞察或要一份报告时使用——例如「分析数据」「做数据报告」「帮我看看这份数据」「这批订单数据说明什么」，以及销售 / 经营 / 运营数据复盘、探索性分析（EDA）、A/B 实验评估、趋势预测，或要一份可交互的 HTML 数据报告。不适用于：搭建 dashboard 应用、网页爬取、连接线上数据库。
-slug: data-analysis-skills
-displayName: 数据分析报告·行业化叙事
-version: 0.18.3
-summary: 给一份数据文件（CSV / Excel / JSON / TSV），交付一份可直接拿去汇报的单文件 HTML 交互式报告——结论先行、每图配解读、处理过程可追溯。内置零售 / SaaS / 自媒体 / 企业财务 / 基金 / 房地产 / 建筑 / 教育等行业视角；统计纪律强制：不杜撰行业基准、相关不当因果、小样本不硬下结论。
+metadata:
+  version: 0.18.3
 ---
 
 # data-analysis-skills：行业化数据分析与叙事报告

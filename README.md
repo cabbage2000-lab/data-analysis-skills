@@ -32,7 +32,7 @@ Full reports follow the same five phases, statistical rules, and six-section str
 
 ## Installation
 
-Pick any one of the four routes below. **Open a new session afterwards** — sessions already running won't see the new skill.
+Choose **one of the three routes** below to avoid loading duplicate copies. **Open a new session** after installation.
 
 ### Route A: paste the block below to your agent (no commands to type)
 
@@ -131,39 +131,13 @@ DATA_ANALYSIS_CODEX_SKILL=/your/path/data-analysis-skills bash sync-to-user.sh
 DATA_ANALYSIS_WORKBUDDY_SKILL=/your/path/data-analysis-skills bash sync-to-user.sh
 ```
 
+Use the full path ending in `skills/data-analysis-skills`. A project root or the shared `skills` directory is unsafe because the mirror deletes unrelated files there. The script checks all targets first. A nonempty directory must already contain this skill. A link to the current source is skipped. Update other symlink installations from their own checkout.
+
 To upgrade later, `git pull` and run the same command again.
 
 > **The three hosts do not read each other's skill directories** — neither Codex nor WorkBuddy reads `~/.claude/skills/`, and Claude Code does not read `~/.codex/skills/`. Using several hosts means installing into each. The symptom of installing in the wrong place is "the skill simply never appears, with no error at all".
 >
 > **Only want it in one project?** Replace the user-level path with the project-level directory in that project's root: `.claude/skills/` for Claude Code, `.agents/skills/` for Codex, and **`.codebuddy/skills/` for WorkBuddy** — note it is *not* `.workbuddy/`: the user-level directory is `~/.workbuddy/`, but the project-level one keeps the underlying CodeBuddy-kernel name `.codebuddy/`. Get that asymmetry wrong and the skill never shows up.
-
-### Route D: install or upgrade from SkillHub
-
-The package on [SkillHub](https://skillhub.cn) is `@user_6733bad6/data-analysis-skills`. Keep `--namespace user_6733bad6` to select this package. The example targets Claude Code and requires `skillhub` and `rsync`. Set `skills_dir` to the appropriate installation path above for another host.
-
-```bash
-(
-  set -eu
-  skills_dir="$HOME/.claude/skills"
-  dest="$skills_dir/data-analysis-skills"
-  stage="$(mktemp -d)"
-  trap 'rm -rf "$stage"' EXIT
-
-  skillhub install data-analysis-skills --namespace user_6733bad6 --dir "$stage"
-  package="$stage/@user_6733bad6/data-analysis-skills"
-  if [ ! -f "$package/SKILL.md" ] || [ ! -f "$package/assets/report_template.html" ] || [ -L "$dest" ]; then
-    printf '%s\n' "Incomplete SkillHub package or symlink destination: $dest" >&2
-    exit 1
-  fi
-
-  mkdir -p "$dest"
-  rsync -a --checksum --delete "$package/" "$dest/"
-)
-```
-
-Run the same block to upgrade. It downloads to a temporary directory, then syncs the package to the location the host scans. Sync removes files that the new version dropped from this skill’s directory. Update symlink installations through their source checkout.
-
-All four routes install the same skill. **Pick one** to avoid loading duplicate copies.
 
 ## How to use it
 

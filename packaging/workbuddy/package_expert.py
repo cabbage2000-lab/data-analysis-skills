@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import struct
+import zlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
@@ -22,9 +23,9 @@ def read_skill():
     directory = ROOT / "skills" / SKILL
     entry = (directory / "SKILL.md").read_text(encoding="utf-8")
     opening, header, _ = entry.split("---\n", 2)
-    version = re.search(r"^version: (\d+\.\d+\.\d+)$", header, re.MULTILINE)
+    version = re.search(r"^metadata:\n  version: (\d+\.\d+\.\d+)$", header, re.MULTILINE)
     if opening or not version or not re.search(rf"^name: {SKILL}$", header, re.MULTILINE):
-        raise ValueError(f"Expected versioned {SKILL} frontmatter")
+        raise ValueError(f"Expected {SKILL} frontmatter with metadata.version")
 
     patterns = ("SKILL.md", "assets/*.html", "scripts/*.py", "industries/*.md", "references/*.md")
     files = {}
@@ -43,6 +44,45 @@ def read_skill():
     return version[1], files
 
 
+def png_chunks(data):
+    offset = 8  # Skip the PNG signature.
+    while offset + 12 <= len(data):
+        size, kind = struct.unpack_from(">I4s", data, offset)
+        end = offset + 8 + size
+        if end + 4 > len(data):
+            raise ValueError("Truncated PNG avatar chunk")
+        crc, = struct.unpack_from(">I", data, end)
+        if zlib.crc32(data[offset + 4:end]) != crc:
+            raise ValueError(f"Invalid PNG avatar checksum for {kind!r}")
+        yield kind, data[offset + 8:end]
+        offset = end + 4
+        if kind == b"IEND":
+            if size or offset != len(data):
+                raise ValueError("Invalid PNG avatar terminator")
+            return
+    raise ValueError("Missing PNG avatar terminator")
+
+
+def validate_avatar(data):
+    if len(data) > 500_000 or not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("Expected a PNG avatar of at most 500 KB")
+    chunks = png_chunks(data)
+    kind, header = next(chunks)
+    if kind != b"IHDR" or len(header) != 13 or struct.unpack_from(">II", header) != (512, 512):
+        raise ValueError("Expected a 512×512 PNG avatar")
+
+    # ZIP checksums also pass for a truncated source file. Check the PNG stream
+    # before replacing an existing archive, bounding output even for 16-bit RGBA.
+    compressed = b"".join(payload for kind, payload in chunks if kind == b"IDAT")
+    decoder = zlib.decompressobj()
+    try:
+        pixels = decoder.decompress(compressed, 512 * 512 * 8 + 1024)
+    except zlib.error as error:
+        raise ValueError("Corrupt PNG avatar data") from error
+    if not pixels or not decoder.eof or decoder.unused_data:
+        raise ValueError("Invalid or incomplete PNG avatar data")
+
+
 def expert_files(version):
     manifest = json.loads((SOURCE / "expert.json").read_text(encoding="utf-8"))
     if len(manifest["quickPrompts"]) != 3 or len(manifest["tags"]) != 3:
@@ -51,9 +91,7 @@ def expert_files(version):
         raise ValueError("Expected a Chinese marketplace description of 40–50 characters")
 
     avatar = (SOURCE / AVATAR).read_bytes()
-    if (not 24 <= len(avatar) <= 500_000 or avatar[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
-            or struct.unpack(">II", avatar[16:24]) != (512, 512)):
-        raise ValueError("Expected a 512×512 PNG avatar of at most 500 KB")
+    validate_avatar(avatar)
 
     agent_path = f"agents/{EXPERT}.md"
     manifest.update(
