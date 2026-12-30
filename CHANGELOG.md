@@ -6,6 +6,8 @@ Entries below v0.18 keep the names in use at the time (`data-analysis-skill`, an
 
 ## [Unreleased]
 
+- Added five specialist templates for stock prices, portfolio analysis and credit operations, manufacturing, logistics, and healthcare operations. The skill now selects among 13 specialist templates and a general fallback based on the question and the business records provided.
+- Added six reproducible scenarios (T15–T20) with synthetic CSV files in `examples/smoke/`. The WorkBuddy regression suite checks that every registered industry template ships unchanged.
 - Made English the default repository README and kept the Simplified Chinese version in `README.zh-CN.md`.
 - Corrected the Codex project-level path and documented three installation routes.
 - Moved the skill version to `metadata.version` and updated the WorkBuddy packager to read it.
@@ -14,8 +16,6 @@ Entries below v0.18 keep the names in use at the time (`data-analysis-skill`, an
 - Added a reproducible WorkBuddy Expert ZIP with bilingual market metadata and the bundled data-analysis skill. See the [packaging guide](packaging/workbuddy/RELEASE.md).
 
 ### Planned
-- **Stock market template `stock.md`** (#11, design approved 2026-06-10) — individual stock OHLCV + valuation, deferred to v0.19 by the v0.18 release
-- **Finance / quant template `finance.md`** (#2, second batch) — portfolio / strategy backtest / credit data
 - **Catering / F&B template** — pending user demand confirmation
 - **Government / public sector template** — pending user demand confirmation
 - **Method modules** (`references/`) enhancement — anomaly detection, NLP sentiment (§2.4 roadmap)

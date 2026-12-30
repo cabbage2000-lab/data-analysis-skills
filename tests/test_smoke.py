@@ -11,6 +11,18 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import smoke_test
+from prepare_evals import prepare_evals
+
+
+class IndustryEvalTest(unittest.TestCase):
+    def test_public_industry_inputs(self):
+        samples = ROOT / 'examples/smoke'
+        for number in range(15, 21):
+            with self.subTest(number=number):
+                case, = prepare_evals(samples, number)['evals']
+                for name in case['files']:
+                    self.assertIn(str(samples / name), case['prompt'])
+                    self.assertGreater((samples / name).stat().st_size, 0)
 
 
 class ReportTest(unittest.TestCase):

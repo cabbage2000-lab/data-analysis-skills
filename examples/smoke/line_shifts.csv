@@ -1,0 +1,3 @@
+line,shift,product,planned_min,downtime_min,ideal_min_per_unit,total_units,first_pass_good
+L1,早班,A,480,60,1,400,380
+L1,晚班,B,120,40,2,35,30

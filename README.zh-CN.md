@@ -16,8 +16,8 @@
 
 | 宿主 | 用户级安装位置 | 验证到什么程度 |
 |------|----------------|----------------|
-| **Claude Code** | `~/.claude/skills/data-analysis-skills` | 英文版曾执行 T1–T14。v0.18.3 中文版尚未重跑全量 eval |
-| **Codex CLI** | `~/.codex/skills/data-analysis-skills` | v0.9 跑过交互式和 `codex exec` 冒烟。当前版行为见[跨宿主验收清单](docs/跨宿主验收清单.md) |
+| **Claude Code** | `~/.claude/skills/data-analysis-skills` | 英文版曾执行 T1–T14。v0.19.0 待完成 T1–T20 全量验收 |
+| **Codex CLI** | `~/.codex/skills/data-analysis-skills` | v0.19.0 通过 `codex exec` 零售和制造业冒烟，范围见[跨宿主验收清单](docs/跨宿主验收清单.md) |
 | **WorkBuddy** | `~/.workbuddy/skills/data-analysis-skills` | 已适配：安装路径已实测就位，**作者已在 WorkBuddy 实测可加载、可运行**；[跨宿主验收清单](docs/跨宿主验收清单.md)的 S1–S5 逐项核对尚未回填 |
 | 其它同构工具 | 该工具自己的 skills 目录 | 只要读 `SKILL.md` + frontmatter + 子目录资源就能加载，未逐一实测 |
 
@@ -164,6 +164,8 @@ DATA_ANALYSIS_WORKBUDDY_SKILL=/your/path/data-analysis-skills bash sync-to-user.
 
 ## 支持的行业与分析方法
 
+技能会根据分析目标和每行数据代表的业务对象，从 13 个专业模板中选择一个。同一家工厂分析班次效率时用制造业模板，分析配送签收时用物流模板，看部门预算时用企业财务模板。
+
 | 行业 | 适用场景 | 报告会关注什么 |
 |------|----------|----------------|
 | 零售 / 电商 | 电商平台、线上店铺、线下/全渠道零售 | GMV、客单价、复购率、退货率、品类结构 |
@@ -171,6 +173,11 @@ DATA_ANALYSIS_WORKBUDDY_SKILL=/your/path/data-analysis-skills bash sync-to-user.
 | 自媒体 / 内容创作 | 小红书、抖音、B站、公众号等账号运营 | 互动率、完播率、粉丝净增、涨粉效率 |
 | 企业财务 / FP&A | 损益、费用、预算、现金流分析 | 收入增长、毛利率、费用率、预算达成 |
 | 基金 | 基金产品的业绩与运营数据 | 净值收益、最大回撤、规模申赎、持有人结构 |
+| 股票行情 | 个股与多股历史行情 | 复权涨跌幅、同期比较、回撤、量价和估值 |
+| 金融 / 量化 | 组合持仓、策略回测或贷款快照 | 组合贡献、基准收益差与风险，或信贷逾期笔数与余额占比 |
+| 制造业 | 工单、班次、设备停机与质检 | 设备综合效率（OEE）、良品率、时间损失、成本与交付 |
+| 物流 / 供应链 | 运单轨迹、仓储与配送履约 | 到期准时率、逾期未签、配送时长与单均成本 |
+| 医疗运营 | 医疗机构的门诊、住院数据 | 就诊人次、病床使用率、住院日和费用，仅限运营分析 |
 | 房地产 | 房企项目销售与市场行情数据 | 签约去化、回款、市场量价趋势 |
 | 建筑 | 建筑施工企业生产经营数据 | 项目产值进度、人材机成本、合同承接与回款 |
 | 教育 / 培训 | 培训机构、在线教育平台 | 招生报名、续费留存、出勤完课、渠道获客 |
@@ -219,9 +226,9 @@ skills/data-analysis-skills/      # 交付物本体（装到宿主里的就是�
   SKILL.md                       #   核心层：五阶段流程、门禁、统计纪律
   assets/report_template.html    #   单文件 HTML 报告模板（头部注释是数据契约）
   scripts/render_report.py       #   将报告 JSON 写入模板
-  industries/                    #   行业模版 9 个（按需加载）
+  industries/                    #   13 个专业模板和 1 个通用模板
   references/                    #   方法模块 6 个（按需加载）
-  evals/evals.json               #   评估场景定义（T1–T14）
+  evals/evals.json               #   评估场景定义（T1–T20）
 examples/sample_report.html      # 示例产出：报告长什么样
 .claude-plugin/ .codex-plugin/ .agents/   # 插件市场清单（方式 B 用）
 sync-to-user.sh                  # 三宿主同步脚本（方式 C 用）
@@ -230,7 +237,7 @@ docs/                            # 架构、版本号规划、跨宿主验收清
 CHANGELOG.md                     # 版本变更记录
 ```
 
-从仓库根目录运行 `python3 -B scripts/smoke_test.py` 检查报告生成和公开示例。[跨宿主验收清单](docs/跨宿主验收清单.md)提供合成数据、手工场景和样本路径配置。完整 eval 数据和各轮记录保存在维护工作区。
+从仓库根目录运行 `python3 -B scripts/smoke_test.py` 检查报告生成和公开示例。用 `python3 -B scripts/prepare_evals.py --data-dir examples/smoke --id 17` 可展开制造业评估提示词。[跨宿主验收清单](docs/跨宿主验收清单.md)列出了 T15–T20 的公开合成数据和手工场景。完整 eval 数据和各轮记录保存在维护工作区。
 
 ## 许可协议
 

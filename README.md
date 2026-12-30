@@ -16,8 +16,8 @@ This is an **Agent Skill** for data analysis — one package installs into [Clau
 
 | Host | User-level install path | How far it's verified |
 |------|-------------------------|-----------------------|
-| **Claude Code** | `~/.claude/skills/data-analysis-skills` | T1–T14 ran against the earlier English instructions. The v0.18.3 Chinese instructions still need a full run |
-| **Codex CLI** | `~/.codex/skills/data-analysis-skills` | Interactive and `codex exec` smoke tests ran on v0.9. See the [cross-host acceptance checklist](docs/跨宿主验收清单.md) for current coverage |
+| **Claude Code** | `~/.claude/skills/data-analysis-skills` | T1–T14 ran against the earlier English instructions. A full T1–T20 run on v0.19.0 is pending |
+| **Codex CLI** | `~/.codex/skills/data-analysis-skills` | Retail and manufacturing smoke tests passed with `codex exec` on v0.19.0. See the [cross-host acceptance checklist](docs/跨宿主验收清单.md) for coverage |
 | **WorkBuddy** | `~/.workbuddy/skills/data-analysis-skills` | Adapted: install path verified on a real machine, and **the author has confirmed it loads and runs in WorkBuddy**; the per-scenario S1–S5 rows of the [cross-host acceptance checklist](docs/跨宿主验收清单.md) are not filled in yet |
 | Other structurally identical tools | that tool's own skills directory | Anything that reads `SKILL.md` + frontmatter + subdirectory resources can load it; not individually tested |
 
@@ -165,6 +165,8 @@ To upgrade later, `git pull` and run the same command again.
 
 ## Supported industries and methods
 
+The skill selects one of 13 specialist templates based on the business question and what each row represents. A factory might use manufacturing for shift efficiency, logistics for delivery performance, and corporate finance for its budget.
+
 | Industry | Typical scenarios | What the report focuses on |
 |----------|-------------------|----------------------------|
 | Retail / e-commerce | Marketplaces, online stores, offline/omnichannel retail | GMV, average order value, repeat purchase rate, return rate, category mix |
@@ -172,6 +174,11 @@ To upgrade later, `git pull` and run the same command again.
 | Content creators | Account operations on Xiaohongshu (RED), Douyin, Bilibili, WeChat official accounts, etc. | Engagement rate, completion rate, net follower growth, follower conversion efficiency |
 | Corporate finance / FP&A | P&L, expenses, budget, cash flow analysis | Revenue growth, gross margin, expense ratios, budget attainment |
 | Funds | Fund product performance and operations data | NAV returns, max drawdown, subscriptions/redemptions, holder structure |
+| Stocks | Historical prices and trading volume for one or more stocks | Adjusted returns, common comparison periods, drawdowns, valuation history |
+| Finance / quantitative analysis | Portfolio holdings, backtests, or loan snapshots | Portfolio contributions, benchmark gaps and risk, or delinquency by contract count and balance |
+| Manufacturing | Work orders, shifts, downtime and inspections | Overall equipment effectiveness (OEE), yield, time losses, costs and delivery |
+| Logistics / supply chain | Shipment events, warehousing and fulfillment | On-time delivery, overdue shipments, transit times and cost per shipment |
+| Healthcare operations | Hospital and outpatient service data | Visit volume, bed occupancy, length of stay and fees. Limited to operations |
 | Real estate | Property developer sales and market data | Sales & absorption, cash collection, market volume-price trends |
 | Construction | Construction/contracting company operations | Project output & progress, labor/material/machinery costs, contract intake & collections |
 | Education & training | Training institutions, online education platforms | Enrollment & renewals, attendance & completion, channel acquisition & CAC |
@@ -220,9 +227,9 @@ skills/data-analysis-skills/      # the deliverable itself (this is what gets in
   SKILL.md                       #   core layer: five-phase workflow, gate, statistical discipline
   assets/report_template.html    #   single-file HTML report template (header comment = data contract)
   scripts/render_report.py       #   render JSON with the template
-  industries/                    #   9 industry templates (loaded on demand)
+  industries/                    #   13 specialist templates and a general fallback
   references/                    #   6 method modules (loaded on demand)
-  evals/evals.json               #   eval scenario definitions (T1–T14)
+  evals/evals.json               #   eval scenario definitions (T1–T20)
 examples/sample_report.html      # sample output: what a report looks like
 .claude-plugin/ .codex-plugin/ .agents/   # plugin marketplace manifests (Route B)
 sync-to-user.sh                  # three-host sync script (Route C)
@@ -231,7 +238,7 @@ docs/                            # architecture, versioning, and cross-host acce
 CHANGELOG.md                     # release notes
 ```
 
-From the repository root, run `python3 -B scripts/smoke_test.py` to check the renderer and shipped example. The [cross-host acceptance checklist](docs/跨宿主验收清单.md) links to synthetic inputs, manual scenarios, and eval path configuration. The full eval datasets and run records live in the maintainer workspace.
+From the repository root, run `python3 -B scripts/smoke_test.py` to check the renderer and shipped example. To prepare a manufacturing prompt, run `python3 -B scripts/prepare_evals.py --data-dir examples/smoke --id 17`. The [cross-host acceptance checklist](docs/跨宿主验收清单.md) covers the public T15–T20 samples and manual scenarios. The full eval datasets and run records live in the maintainer workspace.
 
 ## License
 

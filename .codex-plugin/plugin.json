@@ -1,7 +1,7 @@
 {
   "name": "data-analysis-skills",
   "description": "行业化数据分析与叙事报告 skill：给一份数据文件（CSV / Excel / JSON / TSV），先确认行业与受众，再清洗分析，最后交付单文件 HTML 交互式报告——结论先行、每图配解读、处理过程可追溯。统计纪律强制：不杜撰行业基准、相关不当因果、小样本不硬下结论。",
-  "version": "0.18.3",
+  "version": "0.19.0",
   "license": "MIT",
   "homepage": "https://github.com/cabbage2000-lab/data-analysis-skills",
   "repository": "https://github.com/cabbage2000-lab/data-analysis-skills.git",
@@ -21,7 +21,7 @@
   "interface": {
     "displayName": "data-analysis-skills 行业化数据分析",
     "shortDescription": "把数据文件变成会讲故事的单文件 HTML 分析报告",
-    "longDescription": "面向业务与运营场景的行业化数据分析 skill：接过 CSV / Excel / JSON / TSV 数据（含 Excel 多 sheet、多文件、多结构 JSON），先与你确认行业、分析目标与报告受众，再完成清洗、指标计算与深入分析，最终交付单文件 HTML 交互式报告——固定六段式、结论先行、每张图配解读、数据处理过程写入附录可追溯。覆盖零售电商、互联网 SaaS、自媒体、企业财务 FP&A、基金、房地产、建筑、教育培训 8 个行业模版，其余行业走通用视角兜底；A/B 测试、时间序列预测、因果推断、机器学习按需启用方法模块。统计纪律强制：不杜撰行业基准、未经因果验证不用因果话术、小样本明示统计效力限制、多数据集绝不静默只读第一个 sheet。",
+    "longDescription": "分析 CSV、Excel、JSON 和 TSV，支持多个工作表、多个文件和多组 JSON 记录。按需确认行业、目标和受众，交付包含核心发现、图表解读和处理记录的单文件 HTML 报告。内置 13 个专业模板，覆盖零售电商、互联网 SaaS、自媒体、企业财务、基金、股票行情、金融量化与信贷、制造业、物流供应链、医疗运营、房地产、建筑施工和教育培训。其他行业采用通用模板。按需支持 A/B 测试、时间序列预测、因果推断和机器学习。报告说明小样本与数据缺口，区分相关性和因果关系，行业基准须有来源。",
     "developerName": "cabbage2000-lab",
     "category": "Productivity",
     "capabilities": [

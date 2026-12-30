@@ -134,17 +134,21 @@ def check_round_trip(temp: Path, fixture: dict) -> None:
     require(check_report(output) == fixture, "report data changed during serialization")
 
 
-def check_eval_paths(temp: Path) -> None:
+def check_eval_paths(temp: Path) -> int:
     # Stub filenames verify path expansion only. Host evals require their own datasets.
     evals = json.loads(EVALS.read_text(encoding="utf-8"))["evals"]
     for name in {name for case in evals for name in case["files"]}:
         (temp / name).touch()
     resolved = prepare_evals(temp)["evals"]
-    require(len(resolved) == 14 and all(str(temp) in case["prompt"] for case in resolved),
-            "expected all 14 eval prompts to resolve against the selected directory")
+    require(sorted(case["id"] for case in resolved) == list(range(1, 21)), "expected evals T1–T20")
+    for case in resolved:
+        paths = [json.dumps(str(temp.resolve() / name), ensure_ascii=False) for name in case["files"]]
+        require(paths and all(path in case["prompt"] for path in paths),
+                f"unresolved input path in T{case['id']}")
+    return len(resolved)
 
 
-def smoke() -> None:
+def smoke() -> int:
     example = ROOT / "examples/sample_report.html"
     example_data = check_report(example)
     require(render_report(example_data) == example.read_text(encoding="utf-8"),
@@ -152,7 +156,7 @@ def smoke() -> None:
     with TemporaryDirectory(prefix="data analysis smoke ") as directory:
         temp = Path(directory)
         check_round_trip(temp, sales_report(check_sales()))
-        check_eval_paths(temp)
+        return check_eval_paths(temp)
 
 
 def main() -> None:
@@ -164,8 +168,8 @@ def main() -> None:
             check_report(args.report)
             print(f"PASS report structure and chart dependencies ({args.report})")
         else:
-            smoke()
-            print("PASS renderer round trip, shipped example, and 14 eval prompt paths")
+            count = smoke()
+            print(f"PASS renderer round trip, shipped example, and {count} eval prompt paths")
     except (OSError, ValueError, TypeError, KeyError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"FAIL {error}\n")
 

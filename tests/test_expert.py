@@ -1,7 +1,8 @@
-"""A failed WorkBuddy rebuild must leave the last valid ZIP intact."""
+"""Check WorkBuddy package contents and preserve the last valid ZIP on failure."""
 
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -38,6 +39,21 @@ class ExpertTest(unittest.TestCase):
         market = json.loads((ROOT / '.claude-plugin/marketplace.json').read_text())
         plugin = next(p for p in market['plugins'] if p['name'] == 'data-analysis-skills')
         self.assertEqual(plugin['version'], version)
+
+    def test_industry_routes_ship_with_the_skill(self):
+        self.assertEqual(self.build().returncode, 0)
+        archive, = (self.root / 'out').glob('*.zip')
+        source = self.root / 'skills/data-analysis-skills'
+        templates = {path.name for path in (source / 'industries').glob('*.md')}
+        with zipfile.ZipFile(archive) as package:
+            prefix = f'{archive.name.split("-v")[0]}/skills/data-analysis-skills/'
+            entry = package.read(prefix + 'SKILL.md').decode()
+            routes = re.findall(r'^\| `industries/([\w-]+\.md)` \|', entry, re.MULTILINE)
+            self.assertCountEqual(routes, templates)
+            self.assertIn('general.md', routes)
+            for name in routes:
+                self.assertEqual(package.read(prefix + 'industries/' + name),
+                                 (source / 'industries' / name).read_bytes())
 
     def test_invalid_png_cannot_replace_last_build(self):
         avatar = self.root / 'packaging/workbuddy/avatars/expert.png'
